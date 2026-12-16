@@ -133,3 +133,23 @@ describe("CSV export", () => {
     expect(csv.replace("﻿", "").split("\r\n")).toEqual(['"Nom","Période"', '"Ali","Fin mars, vers le 20"']);
   });
 });
+
+describe("site address", () => {
+  const env = process.env.NEXT_PUBLIC_SITE_URL;
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_SITE_URL = env;
+  });
+
+  it("ignores spaces and trailing slashes pasted into the setting", async () => {
+    const { siteUrl, absoluteUrl } = await import("@/lib/site");
+    process.env.NEXT_PUBLIC_SITE_URL = "  https://gnaoua.tours/ ";
+    expect(siteUrl()).toBe("https://gnaoua.tours");
+    expect(absoluteUrl("/voyages/ihrir")).toBe("https://gnaoua.tours/voyages/ihrir");
+  });
+
+  it("falls back to the real domain", async () => {
+    const { siteUrl } = await import("@/lib/site");
+    process.env.NEXT_PUBLIC_SITE_URL = "";
+    expect(siteUrl()).toBe("https://gnaoua.tours");
+  });
+});

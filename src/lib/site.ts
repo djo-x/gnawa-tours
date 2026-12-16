@@ -144,7 +144,7 @@ export function slugify(title: string): string {
 }
 
 export function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://gnawatours.com").replace(/\/$/, "");
+  return (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://gnaoua.tours").replace(/\/+$/, "");
 }
 
 /** Absolute URL for a path or an already absolute URL. */

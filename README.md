@@ -30,7 +30,7 @@ cp .env.local.example .env.local
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon (public) key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key |
-| `NEXT_PUBLIC_SITE_URL` | Public address of the site, e.g. `https://gnawatours.com`. Used for canonical URLs, the sitemap, JSON-LD and link previews |
+| `NEXT_PUBLIC_SITE_URL` | Public address of the site, e.g. `https://gnaoua.tours`. Used for canonical URLs, the sitemap, JSON-LD and link previews |
 
 Without the two Supabase variables the public site runs on the built-in content (`src/lib/default-content.json`), which is handy for design work. As soon as Supabase is configured, only the database is used: an empty or failing query shows an empty block, never sample content.
 

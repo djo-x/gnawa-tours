@@ -77,7 +77,7 @@ export function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                placeholder="admin@gnawatours.com"
+                placeholder="admin@gnaoua.tours"
               />
             </div>
             <div className="space-y-2">
