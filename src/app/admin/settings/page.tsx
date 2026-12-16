@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { MediaLibraryDialog } from "@/components/admin/media-library-dialog";
 import { useMediaLibrary } from "@/hooks/use-media-library";
 import type { HeroSettings } from "@/types/section";
+import { toWhatsAppNumber } from "@/lib/site";
 
 function normalizeStringArray(value: unknown): string[] {
   if (Array.isArray(value)) {
@@ -75,19 +76,11 @@ export default function SettingsPage() {
   const [mediaOpen, setMediaOpen] = useState(false);
   const [siteLogo, setSiteLogo] = useState("");
   const [siteLogoPickerOpen, setSiteLogoPickerOpen] = useState(false);
-  const [showcaseImages, setShowcaseImages] = useState<string[]>([]);
-  const [showcaseInput, setShowcaseInput] = useState("");
-  const [showcasePickerOpen, setShowcasePickerOpen] = useState(false);
-  const [selectedShowcase, setSelectedShowcase] = useState<string[]>([]);
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [musicTracks, setMusicTracks] = useState<string[]>([]);
   const [musicPickerOpen, setMusicPickerOpen] = useState(false);
   const [selectedMusicTracks, setSelectedMusicTracks] = useState<string[]>([]);
-  const [notificationAdminEmails, setNotificationAdminEmails] = useState<string[]>([]);
-  const [notificationEmailInput, setNotificationEmailInput] = useState("");
-  const [notificationTelegramChatIds, setNotificationTelegramChatIds] = useState<string[]>([]);
-  const [notificationTelegramInput, setNotificationTelegramInput] = useState("");
-  const [notificationTelegramEnabled, setNotificationTelegramEnabled] = useState(false);
+  const [whatsapp, setWhatsapp] = useState("");
   const { media, loading: mediaLoading, refresh } = useMediaLibrary();
 
   const fetchData = useCallback(async () => {
@@ -110,12 +103,9 @@ export default function SettingsPage() {
       }
       setSettings(map);
       setSiteLogo(normalizeSettingString(map.site_logo));
-      setShowcaseImages(normalizeStringArray(map.showcase_images));
+      setWhatsapp(normalizeSettingString(map.whatsapp_number));
       setMusicTracks(normalizeStringArray(map.ambient_music_tracks));
       setMusicEnabled(toBool(map.ambient_music_enabled));
-      setNotificationAdminEmails(normalizeStringArray(map.notification_admin_emails));
-      setNotificationTelegramChatIds(normalizeStringArray(map.notification_telegram_chat_ids));
-      setNotificationTelegramEnabled(toBool(map.notification_telegram_enabled));
     }
   }, []);
 
@@ -135,8 +125,12 @@ export default function SettingsPage() {
       headline: formData.get("headline") as string,
       subheadline: formData.get("subheadline") as string,
       cta_text: formData.get("cta_text") as string,
-      background_image: heroImage,
-      overlay_opacity: parseFloat(formData.get("overlay_opacity") as string) || 0.45,
+      background_image: heroImage.trim(),
+      overlay_opacity: (() => {
+        // 0 is a valid value: no veil at all.
+        const v = parseFloat(String(formData.get("overlay_opacity")).replace(",", "."));
+        return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.45;
+      })(),
     });
 
     if (result.error) {
@@ -158,12 +152,11 @@ export default function SettingsPage() {
       updateSiteSetting("contact_email", formData.get("contact_email") as string),
       updateSiteSetting("contact_phone", formData.get("contact_phone") as string),
       updateSiteSetting("address", formData.get("address") as string),
-      updateSiteSetting("showcase_images", showcaseImages),
+      updateSiteSetting("whatsapp_number", toWhatsAppNumber(whatsapp)),
+      updateSiteSetting("instagram_url", ((formData.get("instagram_url") as string) || "").trim() || null),
+      updateSiteSetting("departure_city", ((formData.get("departure_city") as string) || "").trim() || "Alger"),
       updateSiteSetting("ambient_music_enabled", musicEnabled),
       updateSiteSetting("ambient_music_tracks", musicTracks),
-      updateSiteSetting("notification_admin_emails", notificationAdminEmails),
-      updateSiteSetting("notification_telegram_chat_ids", notificationTelegramChatIds),
-      updateSiteSetting("notification_telegram_enabled", notificationTelegramEnabled),
     ];
 
     const results = await Promise.all(updates);
@@ -222,12 +215,13 @@ export default function SettingsPage() {
                   step="0.05"
                   min="0"
                   max="1"
-                  defaultValue={hero?.overlay_opacity || 0.45}
+                  defaultValue={hero?.overlay_opacity ?? 0.45}
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="background_image">URL de l’image d’arrière‑plan</Label>
+              <Label htmlFor="background_image">Image d’arrière‑plan</Label>
+              <p className="text-xs text-muted-foreground">Vide = le lever de soleil animé</p>
               <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap gap-2">
                   <Input
@@ -248,6 +242,11 @@ export default function SettingsPage() {
                     Choisir dans la bibliothèque
                   </Button>
                 </div>
+                {heroImage && (
+                  <Button type="button" variant="ghost" className="self-start" onClick={() => setHeroImage("")}>
+                    Retirer l’image (revenir au lever de soleil)
+                  </Button>
+                )}
                 {heroImage && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -346,68 +345,41 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="space-y-3">
-              <Label>Images de vitrine</Label>
-              <div className="flex flex-wrap gap-2">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="whatsapp_number">Numéro WhatsApp</Label>
                 <Input
-                  value={showcaseInput}
-                  onChange={(e) => setShowcaseInput(e.target.value)}
-                  placeholder="Collez l’URL de l’image"
+                  id="whatsapp_number"
+                  name="whatsapp_number"
+                  inputMode="tel"
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(e.target.value)}
+                  placeholder="213796655262"
                 />
-                <Button
-                  type="button"
-                  onClick={() => {
-                    const trimmed = showcaseInput.trim();
-                    if (!trimmed) return;
-                    setShowcaseImages((prev) =>
-                      Array.from(new Set([...prev, trimmed]))
-                    );
-                    setShowcaseInput("");
-                  }}
-                >
-                    Ajouter l’URL
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={async () => {
-                    await refresh();
-                    setSelectedShowcase([]);
-                    setShowcasePickerOpen(true);
-                  }}
-                >
-                  Ajouter depuis la bibliothèque
-                </Button>
-              </div>
-              {showcaseImages.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Aucune image de vitrine pour le moment.
+                <p className="text-xs text-muted-foreground">
+                  Reçoit les demandes de réservation. Exemple : 213796655262 (indicatif 213 sans le 0). Un numéro
+                  local comme 0796 65 52 62 est converti automatiquement.
                 </p>
-              ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {showcaseImages.map((url, i) => (
-                    <div
-                      key={`${url}-${i}`}
-                      className="group relative aspect-square overflow-hidden rounded-xl border border-border/70"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt={`Showcase ${i + 1}`} className="h-full w-full object-cover" />
-                      <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity group-hover:opacity-100">
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() =>
-                            setShowcaseImages((prev) => prev.filter((_, idx) => idx !== i))
-                          }
-                        >
-                          Retirer
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="instagram_url">Lien Instagram</Label>
+                <Input
+                  id="instagram_url"
+                  name="instagram_url"
+                  type="url"
+                  defaultValue={normalizeSettingString(settings.instagram_url)}
+                  placeholder="https://www.instagram.com/gnaoua_tours"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="departure_city">Ville de départ</Label>
+                <Input
+                  id="departure_city"
+                  name="departure_city"
+                  defaultValue={normalizeSettingString(settings.departure_city) || "Alger"}
+                />
+                <p className="text-xs text-muted-foreground">Affichée sur la carte et sous « Nos voyages ».</p>
+              </div>
             </div>
 
             <Separator />
@@ -482,146 +454,6 @@ export default function SettingsPage() {
               )}
             </div>
 
-            <Separator />
-
-            <div className="space-y-4">
-              <h3 className="font-heading text-lg font-semibold">Notifications de réservation</h3>
-              <p className="text-sm text-muted-foreground">
-                Quand une nouvelle réservation est envoyée, un e-mail et/ou un message Telegram sont envoyés aux adresses et chats configurés ci‑dessous. L’e‑mail nécessite <code className="rounded bg-muted px-1 text-xs">RESEND_API_KEY</code>, Telegram nécessite <code className="rounded bg-muted px-1 text-xs">TELEGRAM_BOT_TOKEN</code> (variables d’environnement).
-              </p>
-
-              <div className="space-y-3">
-                <Label>E-mails des administrateurs</Label>
-                <div className="flex flex-wrap gap-2">
-                  <Input
-                    type="email"
-                    value={notificationEmailInput}
-                    onChange={(e) => setNotificationEmailInput(e.target.value)}
-                    placeholder="admin@exemple.com"
-                    className="max-w-xs"
-                  />
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      const trimmed = notificationEmailInput.trim();
-                      if (!trimmed) return;
-                      setNotificationAdminEmails((prev) =>
-                        Array.from(new Set([...prev, trimmed]))
-                      );
-                      setNotificationEmailInput("");
-                    }}
-                  >
-                    Ajouter
-                  </Button>
-                </div>
-                {notificationAdminEmails.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Aucune adresse. Les e-mails de notification ne seront pas envoyés.
-                  </p>
-                ) : (
-                  <ul className="flex flex-wrap gap-2">
-                    {notificationAdminEmails.map((email, i) => (
-                      <li
-                        key={`${email}-${i}`}
-                        className="flex items-center gap-2 rounded-md border border-border/70 bg-muted/30 px-3 py-1.5 text-sm"
-                      >
-                        <span>{email}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
-                          onClick={() =>
-                            setNotificationAdminEmails((prev) => prev.filter((_, idx) => idx !== i))
-                          }
-                        >
-                          ×
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <Label htmlFor="notification_telegram_enabled">Notifications Telegram</Label>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Activer l’envoi de messages Telegram aux chats configurés ci‑dessous.
-                    </p>
-                  </div>
-                  <button
-                    id="notification_telegram_enabled"
-                    type="button"
-                    role="switch"
-                    aria-checked={notificationTelegramEnabled}
-                    onClick={() => setNotificationTelegramEnabled((prev) => !prev)}
-                    className={`relative inline-flex h-7 w-12 items-center rounded-full border transition ${
-                      notificationTelegramEnabled
-                        ? "border-gold/70 bg-gold/30"
-                        : "border-border/70 bg-muted/40"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-5 w-5 rounded-full bg-ivory transition ${
-                        notificationTelegramEnabled ? "translate-x-6" : "translate-x-1"
-                      }`}
-                    />
-                  </button>
-                </div>
-                <Label>IDs de chat Telegram</Label>
-                <div className="flex flex-wrap gap-2">
-                  <Input
-                    value={notificationTelegramInput}
-                    onChange={(e) => setNotificationTelegramInput(e.target.value)}
-                    placeholder="Ex. -1001234567890 ou 123456789"
-                    className="max-w-xs font-mono text-sm"
-                  />
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      const trimmed = notificationTelegramInput.trim();
-                      if (!trimmed) return;
-                      setNotificationTelegramChatIds((prev) =>
-                        Array.from(new Set([...prev, trimmed]))
-                      );
-                      setNotificationTelegramInput("");
-                    }}
-                  >
-                    Ajouter
-                  </Button>
-                </div>
-                {notificationTelegramChatIds.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Aucun chat. Les notifications Telegram ne seront pas envoyées.
-                  </p>
-                ) : (
-                  <ul className="flex flex-wrap gap-2">
-                    {notificationTelegramChatIds.map((chatId, i) => (
-                      <li
-                        key={`${chatId}-${i}`}
-                        className="flex items-center gap-2 rounded-md border border-border/70 bg-muted/30 px-3 py-1.5 font-mono text-sm"
-                      >
-                        <span>{chatId}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
-                          onClick={() =>
-                            setNotificationTelegramChatIds((prev) => prev.filter((_, idx) => idx !== i))
-                          }
-                        >
-                          ×
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-
             <Button type="submit" disabled={settingsLoading}>
               {settingsLoading ? "Enregistrement..." : "Enregistrer les paramètres du site"}
             </Button>
@@ -647,29 +479,6 @@ export default function SettingsPage() {
         onRefresh={refresh}
         onPick={(url) => setSiteLogo(url)}
         title="Sélectionner le logo"
-        fileKind="image"
-      />
-
-      <MediaLibraryDialog
-        open={showcasePickerOpen}
-        onOpenChange={setShowcasePickerOpen}
-        media={media}
-        loading={mediaLoading}
-        onRefresh={refresh}
-        multiple
-        selectedUrls={selectedShowcase}
-        onToggleSelect={(url) => {
-          setSelectedShowcase((prev) =>
-            prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
-          );
-        }}
-        onConfirm={() => {
-          setShowcaseImages((prev) =>
-            Array.from(new Set([...prev, ...selectedShowcase]))
-          );
-          setShowcasePickerOpen(false);
-        }}
-        title="Sélectionner des images de vitrine"
         fileKind="image"
       />
 

@@ -21,6 +21,8 @@ export default function SectionsPage() {
     centered: "Centré",
     "full-bleed": "Pleine largeur",
     grid: "Grille",
+    faq: "Questions",
+    map: "Carte",
   };
 
   const fetchSections = useCallback(async () => {

@@ -27,11 +27,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink, MessageCircle } from "lucide-react";
 import { updateBookingStatus } from "@/app/admin/actions/settings";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import type { Booking } from "@/types/booking";
+import { toWhatsAppNumber } from "@/lib/site";
+import { toCsv } from "@/lib/csv";
+
+function replyUrl(b: Pick<Booking, "phone" | "full_name">): string | null {
+  const n = toWhatsAppNumber(b.phone);
+  if (!n) return null;
+  return `https://wa.me/${n}?text=${encodeURIComponent(`Bonjour ${b.full_name.trim()},`)}`;
+}
 
 const statusColors: Record<string, string> = {
   new: "bg-blue-100 text-blue-800",
@@ -93,9 +101,13 @@ export default function BookingsPage() {
   }, [fetchBookings]);
 
   const filtered = bookings.filter((b) => {
+    const q = search.trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, "");
     const matchesSearch =
-      b.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      b.email.toLowerCase().includes(search.toLowerCase());
+      !q ||
+      (b.full_name || "").toLowerCase().includes(q) ||
+      (b.email || "").toLowerCase().includes(q) ||
+      (qDigits.length > 2 && (b.phone || "").replace(/\D/g, "").includes(qDigits));
     const matchesStatus = statusFilter === "all" || b.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -181,21 +193,21 @@ export default function BookingsPage() {
   function exportCsv() {
     const headers = [
       "Nom",
-      "E-mail",
       "Téléphone",
+      "E-mail",
       "Programme",
       "Taille du groupe",
       "Origine",
       "Valeur EUR",
       "Valeur DZD",
       "Statut",
-      "Message",
+      "Période souhaitée",
       "Créé le",
     ];
     const rows = filtered.map((b) => [
       b.full_name,
-      b.email,
       b.phone || "",
+      b.email || "",
       b.program_title || "",
       b.group_size,
       b.origin_country || "",
@@ -206,8 +218,8 @@ export default function BookingsPage() {
       b.created_at,
     ]);
 
-    const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
+    const csv = toCsv([headers, ...rows]);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -290,7 +302,7 @@ export default function BookingsPage() {
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <Input
-          placeholder="Rechercher par nom ou e‑mail..."
+          placeholder="Rechercher par nom ou téléphone..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-full sm:max-w-sm"
@@ -328,7 +340,7 @@ export default function BookingsPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Nom</TableHead>
-              <TableHead>E-mail</TableHead>
+              <TableHead>Téléphone</TableHead>
               <TableHead>Programme</TableHead>
               <TableHead>Groupe</TableHead>
               <TableHead>Origine</TableHead>
@@ -354,7 +366,12 @@ export default function BookingsPage() {
                   onClick={() => setSelectedBooking(booking)}
                 >
                   <TableCell className="font-medium">{booking.full_name}</TableCell>
-                  <TableCell>{booking.email}</TableCell>
+                  <TableCell>
+                    {booking.phone || "—"}
+                    {booking.email ? (
+                      <span className="block text-xs text-muted-foreground">{booking.email}</span>
+                    ) : null}
+                  </TableCell>
                   <TableCell>{booking.program_title || "—"}</TableCell>
                   <TableCell>{booking.group_size}</TableCell>
                   <TableCell>
@@ -410,12 +427,23 @@ export default function BookingsPage() {
               </div>
             </DialogHeader>
             <div className="space-y-3">
-              <div>
-                <strong>E-mail :</strong> {selectedBooking.email}
+              <div className="flex flex-wrap items-center gap-3">
+                <span>
+                  <strong>Téléphone :</strong> {selectedBooking.phone || "—"}
+                </span>
+                {replyUrl(selectedBooking) ? (
+                  <Button size="sm" asChild>
+                    <a href={replyUrl(selectedBooking)!} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle size={14} className="mr-1" /> Répondre sur WhatsApp
+                    </a>
+                  </Button>
+                ) : null}
               </div>
-              <div>
-                <strong>Téléphone :</strong> {selectedBooking.phone || "—"}
-              </div>
+              {selectedBooking.email ? (
+                <div>
+                  <strong>E-mail :</strong> {selectedBooking.email}
+                </div>
+              ) : null}
               <div>
                 <strong>Taille du groupe :</strong> {selectedBooking.group_size}
               </div>
@@ -441,8 +469,8 @@ export default function BookingsPage() {
                 })()}
               </div>
               <div>
-                <strong>Message :</strong>{" "}
-                {selectedBooking.message || "Aucun message"}
+                <strong>Période souhaitée :</strong>{" "}
+                {selectedBooking.message || "Non précisée"}
               </div>
               <div className="flex items-center gap-3">
                 <strong>Statut :</strong>

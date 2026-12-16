@@ -70,19 +70,36 @@ export default function MediaPage() {
   }
 
   async function handleDelete(item: MediaItem) {
-    if (!confirm("Supprimer ce fichier ?")) return;
+    // Photos under /images/ ship with the site itself: only the library entry is removed.
+    const sitePhoto = item.file_url.startsWith("/images/");
+    if (
+      !confirm(
+        sitePhoto
+          ? "Retirer cette photo de la médiathèque ? Elle fait partie du site et reste en place là où elle est utilisée."
+          : "Supprimer ce fichier ? Il disparaîtra aussi des pages qui l’utilisent."
+      )
+    )
+      return;
 
     const supabase = createClient();
 
-    // Delete from storage
-    const path = item.file_url.split("/gnawa-media/").pop();
-    if (path) {
-      await supabase.storage.from("gnawa-media").remove([path]);
+    if (!sitePhoto && item.file_url.includes("/gnawa-media/")) {
+      const path = item.file_url.split("/gnawa-media/").pop()?.split("?")[0];
+      if (path) {
+        const { error } = await supabase.storage.from("gnawa-media").remove([path]);
+        if (error) {
+          toast.error(`Fichier non supprimé du stockage : ${error.message}`);
+          return;
+        }
+      }
     }
 
-    // Delete from DB
-    await supabase.from("media").delete().eq("id", item.id);
-    toast.success("Fichier supprimé");
+    const { error } = await supabase.from("media").delete().eq("id", item.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(sitePhoto ? "Photo retirée de la médiathèque" : "Fichier supprimé");
     fetchMedia();
   }
 

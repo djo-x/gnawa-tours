@@ -35,6 +35,8 @@ export async function updateHeroSettings(data: {
   }
 
   revalidatePath("/");
+  revalidatePath("/voyages/[slug]", "page");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/admin/settings");
   return { success: true };
 }
@@ -67,6 +69,8 @@ export async function updateSiteSetting(key: string, value: unknown) {
   }
 
   revalidatePath("/");
+  revalidatePath("/voyages/[slug]", "page");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/admin/settings");
   return { success: true };
 }

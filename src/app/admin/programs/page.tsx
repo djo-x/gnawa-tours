@@ -12,9 +12,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Copy, ExternalLink } from "lucide-react";
 import { ProgramForm } from "@/components/admin/program-form";
-import { deleteProgram, toggleProgramPublished } from "@/app/admin/actions/programs";
+import { deleteProgram, duplicateProgram, toggleProgramPublished } from "@/app/admin/actions/programs";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import type { Program } from "@/types/program";
@@ -32,9 +32,9 @@ export default function ProgramsPage() {
   };
   const formatCurrency = (value: number | null | undefined, currency: "EUR" | "DZD") => {
     if (value === null || value === undefined || Number.isNaN(value) || value <= 0) {
-      return "—";
+      return "Sur demande";
     }
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("fr-FR", {
       style: "currency",
       currency,
       maximumFractionDigits: 0,
@@ -43,7 +43,7 @@ export default function ProgramsPage() {
   const formatDate = (value?: string | null) => {
     if (!value) return "—";
     const date = new Date(`${value}T00:00:00`);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("fr-FR");
   };
 
   const fetchPrograms = useCallback(async () => {
@@ -75,6 +75,16 @@ export default function ProgramsPage() {
       toast.success("Programme supprimé");
       fetchPrograms();
     }
+  }
+
+  async function handleDuplicate(program: Program) {
+    const result = await duplicateProgram(program.id);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Copie créée, non publiée. Modifiez-la puis publiez-la.");
+    await fetchPrograms();
   }
 
   async function handleToggle(id: string, current: boolean) {
@@ -165,9 +175,18 @@ export default function ProgramsPage() {
                       >
                         {program.is_published ? <EyeOff size={16} /> : <Eye size={16} />}
                       </Button>
+                      {program.is_published ? (
+                        <Button variant="ghost" size="icon" asChild title="Voir sur le site">
+                          <a href={`/voyages/${program.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`Voir ${program.title} sur le site`}>
+                            <ExternalLink size={16} />
+                          </a>
+                        </Button>
+                      ) : null}
                       <Button
                         variant="ghost"
                         size="icon"
+                        title="Modifier"
+                        aria-label={`Modifier ${program.title}`}
                         onClick={() => {
                           setEditProgram(program);
                           setFormOpen(true);
@@ -177,7 +196,17 @@ export default function ProgramsPage() {
                       </Button>
                       <Button
                         variant="ghost"
+                        size="sm"
+                        title="Dupliquer"
+                        onClick={() => handleDuplicate(program)}
+                      >
+                        <Copy size={16} className="mr-1" /> Dupliquer
+                      </Button>
+                      <Button
+                        variant="ghost"
                         size="icon"
+                        title="Supprimer"
+                        aria-label={`Supprimer ${program.title}`}
                         onClick={() => handleDelete(program.id)}
                       >
                         <Trash2 size={16} />

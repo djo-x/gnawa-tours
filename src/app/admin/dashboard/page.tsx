@@ -208,7 +208,7 @@ export default function DashboardPage() {
         let bookingsQuery = supabase
           .from("bookings")
           .select(
-            "id, full_name, email, status, created_at, group_size, program_id, origin_country"
+            "id, full_name, email, phone, status, created_at, group_size, program_id, origin_country"
           )
           .order("created_at", { ascending: false });
         bookingsQuery = bookingsQuery.gte("created_at", start.toISOString()).lte("created_at", end.toISOString());
@@ -842,9 +842,8 @@ export default function DashboardPage() {
                     <div>
                       <p className="font-medium">{booking.full_name}</p>
                       <p className="text-sm text-muted-foreground">
-                        {booking.email}
-                        {booking.programs?.title &&
-                          ` — ${booking.programs.title}`}
+                        {booking.phone || booking.email || "Sans téléphone"}
+                        {booking.programs?.title && `, ${booking.programs.title}`}
                       </p>
                       {value > 0 && (
                         <p className="mt-1 text-xs text-muted-foreground">

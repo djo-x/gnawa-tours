@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
+import { toWhatsAppNumber } from "@/lib/site";
 import { BookingStatusSelect } from "@/components/admin/booking-status-select";
 import type { BookingStatus } from "@/types/booking";
 
@@ -26,7 +27,7 @@ function formatCurrency(value: number, currency: "EUR" | "DZD") {
 type BookingWithProgram = {
   id: string;
   full_name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   group_size: number;
   message: string | null;
@@ -74,7 +75,11 @@ export default async function AdminBookingDetailPage({
   const origin = booking.origin_country?.toUpperCase() || "INTL";
   const useDzd = origin === "DZ";
   const price = useDzd ? booking.program_price_dzd : booking.program_price_eur;
-  const estimatedValue = price != null ? price * booking.group_size : null;
+  const estimatedValue = price ? price * booking.group_size : null;
+  const waNumber = toWhatsAppNumber(booking.phone);
+  const waUrl = waNumber
+    ? `https://wa.me/${waNumber}?text=${encodeURIComponent(`Bonjour ${booking.full_name.trim()},`)}`
+    : null;
 
   return (
     <div className="space-y-5">
@@ -111,21 +116,29 @@ export default async function AdminBookingDetailPage({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">E-mail</p>
-              <p>
-                <a
-                  href={`mailto:${booking.email}`}
-                  className="text-primary hover:underline"
-                >
-                  {booking.email}
-                </a>
-              </p>
-            </div>
-            <div>
+            <div className="sm:col-span-2">
               <p className="text-sm font-medium text-muted-foreground">Téléphone</p>
-              <p>{booking.phone || "—"}</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-lg">{booking.phone || "—"}</p>
+                {waUrl ? (
+                  <Button size="sm" asChild>
+                    <a href={waUrl} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle size={14} className="mr-1" /> Répondre sur WhatsApp
+                    </a>
+                  </Button>
+                ) : null}
+              </div>
             </div>
+            {booking.email ? (
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">E-mail</p>
+                <p>
+                  <a href={`mailto:${booking.email}`} className="text-primary hover:underline">
+                    {booking.email}
+                  </a>
+                </p>
+              </div>
+            ) : null}
             <div>
               <p className="text-sm font-medium text-muted-foreground">Programme</p>
               <p>{booking.program_title || "—"}</p>
@@ -149,7 +162,7 @@ export default async function AdminBookingDetailPage({
           </div>
           {booking.message && (
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Message</p>
+              <p className="text-sm font-medium text-muted-foreground">Période souhaitée</p>
               <p className="whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm">
                 {booking.message}
               </p>

@@ -1,29 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Plus, Trash2, Image as ImageIcon } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createProgram, updateProgram } from "@/app/admin/actions/programs";
-import { toast } from "sonner";
-import type { Program, ItineraryDay } from "@/types/program";
-import { MediaLibraryDialog } from "@/components/admin/media-library-dialog";
-import { useMediaLibrary } from "@/hooks/use-media-library";
+import type { Difficulty, Program } from "@/types/program";
+import type { ProgramInput } from "@/lib/program-schema";
+import { slugify } from "@/lib/site";
+import { Hint, ImageField, ImageList, MoveButtons, Part, StringList, move } from "@/components/admin/fields";
 
 interface ProgramFormProps {
   program?: Program | null;
@@ -31,181 +21,225 @@ interface ProgramFormProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const CLOSE_WARNING = "Des modifications ne sont pas enregistrées. Fermer quand même ?";
+
 export function ProgramForm({ program, open, onOpenChange }: ProgramFormProps) {
   const formKey = `${program?.id ?? "new"}-${open ? "open" : "closed"}`;
+  const dirtyRef = useRef(false);
+
+  const requestClose = (next: boolean) => {
+    if (!next && dirtyRef.current && !window.confirm(CLOSE_WARNING)) return;
+    if (!next) dirtyRef.current = false;
+    onOpenChange(next);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="glass-panel max-h-[85vh] max-w-3xl overflow-y-auto border-gold/25">
+    <Dialog open={open} onOpenChange={requestClose}>
+      <DialogContent className="glass-panel max-h-[90vh] max-w-4xl overflow-y-auto border-gold/25">
         <DialogHeader>
           <DialogTitle>{program ? "Modifier le programme" : "Nouveau programme"}</DialogTitle>
+          <DialogDescription>Tout ce qui s’affiche sur la page du voyage se modifie ici.</DialogDescription>
         </DialogHeader>
         <ProgramFormFields
           key={formKey}
           program={program}
-          onOpenChange={onOpenChange}
+          onDirtyChange={(d) => (dirtyRef.current = d)}
+          onCancel={() => requestClose(false)}
+          onSaved={() => {
+            dirtyRef.current = false;
+            onOpenChange(false);
+          }}
         />
       </DialogContent>
     </Dialog>
   );
 }
 
+type Day = { title: string; description: string; night: string; image: string };
+
+interface FormState {
+  title: string;
+  slug: string;
+  description: string;
+  duration: string;
+  difficulty: Difficulty;
+  display_order: string;
+  is_published: boolean;
+  highlights: string[];
+  facts: { label: string; value: string }[];
+  notice: string;
+  price_eur: string;
+  price_dzd: string;
+  start_date: string;
+  end_date: string;
+  cover_image: string;
+  gallery_urls: string[];
+  itinerary: Day[];
+  included: string[];
+  packing: string[];
+  faq: { q: string; a: string }[];
+  latitude: string;
+  longitude: string;
+}
+
+const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+/** Old rows may lack the new fields: treat them as empty. */
+export function toFormState(p?: Program | null): FormState {
+  const raw = (p ?? {}) as Partial<Program>;
+  return {
+    title: s(raw.title),
+    slug: s(raw.slug),
+    description: s(raw.description),
+    duration: s(raw.duration),
+    difficulty: (raw.difficulty as Difficulty) || "moderate",
+    display_order: s(raw.display_order ?? 0),
+    is_published: raw.is_published ?? false,
+    highlights: arr<string>(raw.highlights),
+    facts: arr<{ label: string; value: string }>(raw.facts).map((f) => ({ label: s(f?.label), value: s(f?.value) })),
+    notice: s(raw.notice),
+    price_eur: raw.price_eur ? String(raw.price_eur) : "",
+    price_dzd: raw.price_dzd ? String(raw.price_dzd) : "",
+    start_date: s(raw.start_date),
+    end_date: s(raw.end_date),
+    cover_image: s(raw.cover_image),
+    gallery_urls: arr<string>(raw.gallery_urls),
+    itinerary: arr<Record<string, unknown>>(raw.itinerary).map((d) => ({
+      title: s(d?.title),
+      description: s(d?.description),
+      night: s(d?.night),
+      image: s(d?.image),
+    })),
+    included: arr<string>(raw.included),
+    packing: arr<string>(raw.packing),
+    faq: arr<{ q: string; a: string }>(raw.faq).map((f) => ({ q: s(f?.q), a: s(f?.a) })),
+    latitude: raw.latitude == null ? "" : String(raw.latitude),
+    longitude: raw.longitude == null ? "" : String(raw.longitude),
+  };
+}
+
+export function toPayload(f: FormState): ProgramInput {
+  return {
+    title: f.title,
+    slug: f.slug,
+    description: f.description,
+    duration: f.duration,
+    difficulty: f.difficulty,
+    display_order: Number(f.display_order) || 0,
+    is_published: f.is_published,
+    highlights: f.highlights,
+    facts: f.facts,
+    notice: f.notice,
+    price_eur: f.price_eur.trim() === "" ? null : Number(f.price_eur.replace(",", ".")),
+    price_dzd: f.price_dzd.trim() === "" ? null : Number(f.price_dzd.replace(",", ".")),
+    start_date: f.start_date || null,
+    end_date: f.end_date || null,
+    cover_image: f.cover_image,
+    gallery_urls: f.gallery_urls,
+    itinerary: f.itinerary.map((d, i) => ({
+      day: i + 1,
+      title: d.title,
+      description: d.description,
+      night: d.night,
+      image: d.image,
+    })),
+    included: f.included,
+    packing: f.packing,
+    faq: f.faq,
+    latitude: f.latitude.trim() === "" ? null : Number(f.latitude.replace(",", ".")),
+    longitude: f.longitude.trim() === "" ? null : Number(f.longitude.replace(",", ".")),
+  };
+}
+
 function ProgramFormFields({
   program,
-  onOpenChange,
+  onDirtyChange,
+  onCancel,
+  onSaved,
 }: {
   program?: Program | null;
-  onOpenChange: (open: boolean) => void;
+  onDirtyChange: (dirty: boolean) => void;
+  onCancel: () => void;
+  onSaved: () => void;
 }) {
+  const initial = useMemo(() => toFormState(program), [program]);
+  const [f, setF] = useState<FormState>(initial);
   const [loading, setLoading] = useState(false);
-  const [highlights, setHighlights] = useState<string[]>(
-    program?.highlights || [""]
-  );
-  const [itinerary, setItinerary] = useState<ItineraryDay[]>(
-    program?.itinerary || [{ day: 1, title: "", description: "" }]
-  );
-  const [coverImage, setCoverImage] = useState(program?.cover_image || "");
-  const [galleryUrls, setGalleryUrls] = useState<string[]>(
-    program?.gallery_urls || []
-  );
-  const [galleryInput, setGalleryInput] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerMode, setPickerMode] = useState<"cover" | "gallery">("cover");
-  const [selectedGallery, setSelectedGallery] = useState<string[]>([]);
-  const { media, loading: mediaLoading, refresh } = useMediaLibrary();
+  const [slugTouched, setSlugTouched] = useState(Boolean(program));
+  const dirty = useMemo(() => JSON.stringify(f) !== JSON.stringify(initial), [f, initial]);
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, onDirtyChange]);
+
+  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((prev) => ({ ...prev, [k]: v }));
+  const setDay = (i: number, patch: Partial<Day>) =>
+    set("itinerary", f.itinerary.map((d, j) => (j === i ? { ...d, ...patch } : d)));
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
-
-    const formData = new FormData(e.currentTarget);
-    const normalizeDate = (value: FormDataEntryValue | null) => {
-      if (typeof value !== "string") return null;
-      const trimmed = value.trim();
-      return trimmed.length ? trimmed : null;
-    };
-    const data = {
-      title: formData.get("title") as string,
-      slug: formData.get("slug") as string,
-      description: formData.get("description") as string,
-      duration: formData.get("duration") as string,
-      start_date: normalizeDate(formData.get("start_date")),
-      end_date: normalizeDate(formData.get("end_date")),
-      price_eur: parseFloat(formData.get("price_eur") as string) || 0,
-      price_dzd: parseFloat(formData.get("price_dzd") as string) || 0,
-      difficulty: formData.get("difficulty") as Program["difficulty"],
-      highlights: highlights.filter(Boolean),
-      itinerary: itinerary.filter((d) => d.title),
-      gallery_urls: galleryUrls.filter(Boolean),
-      cover_image: coverImage,
-      display_order: parseInt(formData.get("display_order") as string) || 0,
-      is_published: formData.get("is_published") === "on",
-    };
-
-    const result = program
-      ? await updateProgram(program.id, data)
-      : await createProgram(data);
-
+    const payload = toPayload(f);
+    const result = program ? await updateProgram(program.id, payload) : await createProgram(payload);
+    setLoading(false);
     if (result.error) {
       toast.error(result.error);
-    } else {
-      toast.success(program ? "Programme mis à jour" : "Programme créé");
-      onOpenChange(false);
+      return;
     }
-
-    setLoading(false);
-  }
-
-  function generateSlug(title: string) {
-    return title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-  }
-
-  function addGalleryUrl(url: string) {
-    const trimmed = url.trim();
-    if (!trimmed) return;
-    setGalleryUrls((prev) => Array.from(new Set([...prev, trimmed])));
-    setGalleryInput("");
-  }
-
-  function removeGalleryUrl(index: number) {
-    setGalleryUrls((prev) => prev.filter((_, i) => i !== index));
+    toast.success(program ? "Programme mis à jour" : "Programme créé");
+    onSaved();
   }
 
   return (
-    <>
-      <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <Part title="Essentiel">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="title">Titre *</Label>
             <Input
               id="title"
-              name="title"
               required
-              defaultValue={program?.title}
+              value={f.title}
               onChange={(e) => {
-                const slugInput = document.getElementById("slug") as HTMLInputElement;
-                if (slugInput && !program) {
-                  slugInput.value = generateSlug(e.target.value);
-                }
+                const title = e.target.value;
+                setF((prev) => ({ ...prev, title, slug: slugTouched ? prev.slug : slugify(title) }));
               }}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="slug">Identifiant (slug) *</Label>
-            <Input id="slug" name="slug" required defaultValue={program?.slug} />
+            <Label htmlFor="slug">Identifiant dans l’adresse (slug) *</Label>
+            <Input
+              id="slug"
+              required
+              value={f.slug}
+              onChange={(e) => {
+                setSlugTouched(true);
+                set("slug", e.target.value);
+              }}
+              onBlur={() => set("slug", slugify(f.slug))}
+            />
+            <Hint>Adresse de la page : /voyages/{f.slug || "…"}</Hint>
           </div>
         </div>
-
         <div className="space-y-2">
           <Label htmlFor="description">Description</Label>
-          <Textarea
-            id="description"
-            name="description"
-            rows={3}
-            defaultValue={program?.description || ""}
-          />
+          <Textarea id="description" rows={6} value={f.description} onChange={(e) => set("description", e.target.value)} />
+          <Hint>La première ligne s’affiche en grand et sur la carte du voyage. Les lignes suivantes forment les paragraphes.</Hint>
         </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="duration">Durée *</Label>
-            <Input
-              id="duration"
-              name="duration"
-              required
-              defaultValue={program?.duration}
-              placeholder="5 jours / 4 nuits"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="price_eur">Prix (EUR) *</Label>
-            <Input
-              id="price_eur"
-              name="price_eur"
-              type="number"
-              step="0.01"
-              required
-              defaultValue={program?.price_eur ?? ""}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="price_dzd">Prix (DZD) *</Label>
-            <Input
-              id="price_dzd"
-              name="price_dzd"
-              type="number"
-              step="0.01"
-              required
-              defaultValue={program?.price_dzd ?? ""}
-            />
+            <Input id="duration" required value={f.duration} placeholder="6 jours / 5 nuits" onChange={(e) => set("duration", e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="difficulty">Difficulté</Label>
-            <Select name="difficulty" defaultValue={program?.difficulty || "moderate"}>
-              <SelectTrigger>
+            <Select value={f.difficulty} onValueChange={(v) => set("difficulty", v as Difficulty)}>
+              <SelectTrigger id="difficulty">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -216,264 +250,228 @@ function ProgramFormFields({
               </SelectContent>
             </Select>
           </div>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="start_date">Date de début</Label>
-            <Input
-              id="start_date"
-              name="start_date"
-              type="date"
-              defaultValue={program?.start_date || ""}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="end_date">Date de fin</Label>
-            <Input
-              id="end_date"
-              name="end_date"
-              type="date"
-              defaultValue={program?.end_date || ""}
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="cover_image">Image de couverture</Label>
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap gap-2">
-                <Input
-                  id="cover_image"
-                  name="cover_image"
-                  value={coverImage}
-                  onChange={(e) => setCoverImage(e.target.value)}
-                  placeholder="Collez l’URL de l’image ou choisissez dans la bibliothèque"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={async () => {
-                    await refresh();
-                    setPickerMode("cover");
-                    setPickerOpen(true);
-                  }}
-                >
-                  Choisir
-                </Button>
-              </div>
-              {coverImage && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={coverImage}
-                  alt="Aperçu de la couverture"
-                  className="h-32 w-full rounded-xl object-cover"
-                />
-              )}
-            </div>
-          </div>
           <div className="space-y-2">
             <Label htmlFor="display_order">Ordre d’affichage</Label>
-            <Input
-              id="display_order"
-              name="display_order"
-              type="number"
-              defaultValue={program?.display_order || 0}
-            />
+            <Input id="display_order" type="number" value={f.display_order} onChange={(e) => set("display_order", e.target.value)} />
           </div>
         </div>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <Label>Images de galerie</Label>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={async () => {
-                await refresh();
-                setSelectedGallery([]);
-                setPickerMode("gallery");
-                setPickerOpen(true);
-              }}
-            >
-              Ajouter depuis la bibliothèque
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Input
-              value={galleryInput}
-              onChange={(e) => setGalleryInput(e.target.value)}
-              placeholder="Collez l’URL de l’image"
-            />
-            <Button type="button" onClick={() => addGalleryUrl(galleryInput)}>
-              Ajouter l’URL
-            </Button>
-          </div>
-          {galleryUrls.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/70 p-6 text-sm text-muted-foreground">
-              <ImageIcon size={18} />
-              Aucune image de galerie pour le moment.
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {galleryUrls.map((url, i) => (
-                <div
-                  key={`${url}-${i}`}
-                  className="group relative aspect-square overflow-hidden rounded-xl border border-border/70"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt={`Galerie ${i + 1}`} className="h-full w-full object-cover" />
-                  <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity group-hover:opacity-100">
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => removeGalleryUrl(i)}
-                    >
-                      Retirer
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="space-y-2">
+          <Label htmlFor="notice">Avertissement</Label>
+          <Textarea id="notice" rows={2} value={f.notice} onChange={(e) => set("notice", e.target.value)} />
+          <Hint>Affiché dans un cadre sous la description. Vide = pas de cadre.</Hint>
         </div>
-
-        {/* Highlights */}
         <div className="space-y-2">
           <Label>Points forts</Label>
-          {highlights.map((h, i) => (
-            <div key={i} className="flex gap-2">
-              <Input
-                value={h}
-                onChange={(e) => {
-                  const updated = [...highlights];
-                  updated[i] = e.target.value;
-                  setHighlights(updated);
-                }}
-              />
-              {highlights.length > 1 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setHighlights(highlights.filter((_, idx) => idx !== i))}
-                >
-                  <Trash2 size={16} />
-                </Button>
-              )}
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setHighlights([...highlights, ""])}
-          >
-            <Plus size={16} className="mr-1" /> Ajouter un point fort
-          </Button>
+          <StringList items={f.highlights} onChange={(v) => set("highlights", v)} addLabel="Ajouter un point fort" itemLabel="point fort" />
         </div>
-
-        {/* Itinerary */}
         <div className="space-y-2">
-          <Label>Itinéraire</Label>
-          {itinerary.map((day, i) => (
-            <div key={i} className="rounded-lg border border-border/70 p-4">
-              <div className="mb-2 flex items-center gap-2">
-                <Label>Jour</Label>
-                <Input
-                  type="number"
-                  value={day.day}
-                  onChange={(e) => {
-                    const updated = [...itinerary];
-                    updated[i].day = parseInt(e.target.value);
-                    setItinerary(updated);
-                  }}
-                  className="w-20"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setItinerary(itinerary.filter((_, idx) => idx !== i))}
-                >
-                  <Trash2 size={16} />
-                </Button>
-              </div>
+          <Label>En bref</Label>
+          <Hint>Lignes ajoutées sous Durée et Difficulté, par exemple « Transport : 4x4 avec guides locaux ».</Hint>
+          {f.facts.map((fact, i) => (
+            <div key={i} className="flex gap-1">
               <Input
-                placeholder="Titre"
-                value={day.title}
-                onChange={(e) => {
-                  const updated = [...itinerary];
-                  updated[i].title = e.target.value;
-                  setItinerary(updated);
-                }}
+                value={fact.label}
+                placeholder="Libellé"
+                aria-label={`Libellé ${i + 1}`}
+                className="max-w-[12rem]"
+                onChange={(e) => set("facts", f.facts.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
               />
-              <Textarea
-                placeholder="Description"
-                value={day.description}
-                onChange={(e) => {
-                  const updated = [...itinerary];
-                  updated[i].description = e.target.value;
-                  setItinerary(updated);
-                }}
-                rows={3}
-                className="mt-2"
+              <Input
+                value={fact.value}
+                placeholder="Valeur"
+                aria-label={`Valeur ${i + 1}`}
+                onChange={(e) => set("facts", f.facts.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
               />
+              <MoveButtons index={i} count={f.facts.length} label={`la ligne ${i + 1}`} onMove={(a, b) => set("facts", move(f.facts, a, b))} />
+              <Button type="button" variant="ghost" size="icon" aria-label={`Supprimer la ligne ${i + 1}`} onClick={() => set("facts", f.facts.filter((_, j) => j !== i))}>
+                <Trash2 size={16} />
+              </Button>
             </div>
           ))}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              setItinerary([...itinerary, { day: itinerary.length + 1, title: "", description: "" }])
-            }
-          >
-            <Plus size={16} className="mr-1" /> Ajouter un jour
+          <Button type="button" variant="outline" onClick={() => set("facts", [...f.facts, { label: "", value: "" }])}>
+            <Plus size={16} className="mr-1" /> Ajouter une ligne
           </Button>
         </div>
-
         <div className="flex items-center gap-2">
           <input
             type="checkbox"
             id="is_published"
-            name="is_published"
-            defaultChecked={program?.is_published ?? false}
+            checked={f.is_published}
+            onChange={(e) => set("is_published", e.target.checked)}
             className="h-4 w-4"
           />
-          <Label htmlFor="is_published">Publié</Label>
+          <Label htmlFor="is_published">Publié sur le site</Label>
         </div>
+      </Part>
 
-        <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Annuler
-          </Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? "Enregistrement..." : program ? "Mettre à jour" : "Créer"}
-          </Button>
+      <Part title="Prix et dates">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="price_eur">Prix (EUR)</Label>
+            <Input id="price_eur" type="number" min="0" step="1" value={f.price_eur} onChange={(e) => set("price_eur", e.target.value)} />
+            <Hint>Vide = Prix sur demande. Affiché aux visiteurs hors d’Algérie.</Hint>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="price_dzd">Prix (DZD)</Label>
+            <Input id="price_dzd" type="number" min="0" step="1" value={f.price_dzd} onChange={(e) => set("price_dzd", e.target.value)} />
+            <Hint>Vide = Prix sur demande. Affiché aux visiteurs en Algérie.</Hint>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="start_date">Date de début</Label>
+            <Input id="start_date" type="date" value={f.start_date} onChange={(e) => set("start_date", e.target.value)} />
+            <Hint>Vide = Dates sur demande.</Hint>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="end_date">Date de fin</Label>
+            <Input id="end_date" type="date" value={f.end_date} onChange={(e) => set("end_date", e.target.value)} />
+          </div>
         </div>
-      </form>
+      </Part>
 
-      <MediaLibraryDialog
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        media={media}
-        loading={mediaLoading}
-        onRefresh={refresh}
-        multiple={pickerMode === "gallery"}
-        selectedUrls={selectedGallery}
-        onToggleSelect={(url) => {
-          setSelectedGallery((prev) =>
-            prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
-          );
-        }}
-        onPick={(url) => setCoverImage(url)}
-        onConfirm={() => {
-          setGalleryUrls((prev) => Array.from(new Set([...prev, ...selectedGallery])));
-          setPickerOpen(false);
-        }}
-        title="Sélectionner des images du programme"
-      />
-    </>
+      <Part title="Photos">
+        <div className="space-y-2">
+          <Label>Photo de couverture</Label>
+          <ImageField value={f.cover_image} onChange={(v) => set("cover_image", v)} label="photo de couverture" previewClassName="h-40 w-full" />
+          <Hint>En plein écran en haut de la page, et sur la carte du voyage.</Hint>
+        </div>
+        <div className="space-y-2">
+          <Label>En images (galerie)</Label>
+          <ImageList urls={f.gallery_urls} onChange={(v) => set("gallery_urls", v)} label="galerie" />
+        </div>
+      </Part>
+
+      <Part title="Jour par jour">
+        {f.itinerary.length === 0 ? <p className="text-sm text-muted-foreground">Aucun jour pour le moment.</p> : null}
+        {f.itinerary.map((d, i) => (
+          <div key={i} className="space-y-3 rounded-xl border border-border/70 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-heading text-lg">Jour {i + 1}</h4>
+              <div className="flex">
+                <MoveButtons index={i} count={f.itinerary.length} label={`le jour ${i + 1}`} onMove={(a, b) => set("itinerary", move(f.itinerary, a, b))} />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Supprimer le jour ${i + 1}`}
+                  onClick={() => set("itinerary", f.itinerary.filter((_, j) => j !== i))}
+                >
+                  <Trash2 size={16} />
+                </Button>
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-[1fr_16rem]">
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <Label htmlFor={`day-${i}-title`}>Titre</Label>
+                  <Input id={`day-${i}-title`} value={d.title} onChange={(e) => setDay(i, { title: e.target.value })} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`day-${i}-desc`}>Étapes</Label>
+                  <Textarea id={`day-${i}-desc`} rows={4} value={d.description} onChange={(e) => setDay(i, { description: e.target.value })} />
+                  <Hint>Une ligne = une étape</Hint>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`day-${i}-night`}>Où dort-on ?</Label>
+                  <Input id={`day-${i}-night`} value={d.night} placeholder="Dîner et bivouac" onChange={(e) => setDay(i, { night: e.target.value })} />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label>Photo du jour</Label>
+                <ImageField
+                  value={d.image}
+                  onChange={(v) => setDay(i, { image: v })}
+                  label={`photo du jour ${i + 1}`}
+                  emptyText="La couverture sera utilisée"
+                  previewClassName="h-36 w-full"
+                />
+              </div>
+            </div>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => set("itinerary", [...f.itinerary, { title: "", description: "", night: "", image: "" }])}
+        >
+          <Plus size={16} className="mr-1" /> Ajouter un jour
+        </Button>
+      </Part>
+
+      <Part title="Inclus et sac">
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label>Tout est compris</Label>
+            <StringList items={f.included} onChange={(v) => set("included", v)} addLabel="Ajouter" itemLabel="élément inclus" />
+          </div>
+          <div className="space-y-2">
+            <Label>Dans votre sac</Label>
+            <StringList items={f.packing} onChange={(v) => set("packing", v)} addLabel="Ajouter" itemLabel="élément du sac" />
+          </div>
+        </div>
+      </Part>
+
+      <Part title="Questions" hint="Le bloc « Bon à savoir » de la page du voyage.">
+        {f.faq.map((q, i) => (
+          <div key={i} className="space-y-2 rounded-xl border border-border/70 p-3">
+            <div className="flex gap-1">
+              <Input
+                value={q.q}
+                placeholder="Question"
+                aria-label={`Question ${i + 1}`}
+                onChange={(e) => set("faq", f.faq.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))}
+              />
+              <MoveButtons index={i} count={f.faq.length} label={`la question ${i + 1}`} onMove={(a, b) => set("faq", move(f.faq, a, b))} />
+              <Button type="button" variant="ghost" size="icon" aria-label={`Supprimer la question ${i + 1}`} onClick={() => set("faq", f.faq.filter((_, j) => j !== i))}>
+                <Trash2 size={16} />
+              </Button>
+            </div>
+            <Textarea
+              rows={2}
+              value={q.a}
+              placeholder="Réponse"
+              aria-label={`Réponse ${i + 1}`}
+              onChange={(e) => set("faq", f.faq.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))}
+            />
+          </div>
+        ))}
+        <Button type="button" variant="outline" onClick={() => set("faq", [...f.faq, { q: "", a: "" }])}>
+          <Plus size={16} className="mr-1" /> Ajouter une question
+        </Button>
+      </Part>
+
+      <Part title="Carte" hint="Position du point sur la carte de l’accueil. Optionnel : sans position, le voyage n’apparaît pas sur la carte.">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="latitude">Latitude</Label>
+            <Input
+              id="latitude"
+              inputMode="decimal"
+              value={f.latitude}
+              placeholder="24.2929"
+              onChange={(e) => {
+                // Google Maps copies "24.2929, 10.9334": fill both fields at once.
+                const pair = e.target.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+                if (pair) setF((prev) => ({ ...prev, latitude: pair[1], longitude: pair[2] }));
+                else set("latitude", e.target.value);
+              }}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="longitude">Longitude</Label>
+            <Input id="longitude" inputMode="decimal" value={f.longitude} placeholder="10.9334" onChange={(e) => set("longitude", e.target.value)} />
+          </div>
+        </div>
+        <Hint>Clic droit sur Google Maps pour copier la position</Hint>
+      </Part>
+
+      <div className="sticky bottom-0 flex justify-end gap-3 border-t border-border/70 bg-background/95 py-3">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Annuler
+        </Button>
+        <Button type="submit" disabled={loading}>
+          {loading ? "Enregistrement..." : program ? "Mettre à jour" : "Créer"}
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -1,94 +1,120 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import type { z } from "zod";
+import { normalizeProgramInput, programSchema, type ProgramInput } from "@/lib/program-schema";
 
-const programSchema = z.object({
-  title: z.string().min(1),
-  slug: z.string().min(1),
-  description: z.string().optional().default(""),
-  duration: z.string().min(1),
-  start_date: z.string().nullable().optional().default(null),
-  end_date: z.string().nullable().optional().default(null),
-  price_eur: z.coerce.number().min(0),
-  price_dzd: z.coerce.number().min(0),
-  difficulty: z.enum(["easy", "moderate", "challenging", "expert"]),
-  highlights: z.array(z.string()).default([]),
-  itinerary: z.array(z.object({
-    day: z.number(),
-    title: z.string(),
-    description: z.string(),
-  })).default([]),
-  gallery_urls: z.array(z.string()).default([]),
-  cover_image: z.string().optional().default(""),
-  display_order: z.coerce.number().default(0),
-  is_published: z.boolean().default(false),
-});
+type Result = { success?: true; error?: string; id?: string };
 
-export async function createProgram(data: z.infer<typeof programSchema>) {
-  const parsed = programSchema.parse(data);
+function firstIssue(error: z.ZodError): string {
+  const issue = error.issues[0];
+  return issue?.message || "Formulaire invalide.";
+}
 
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return { error: "Supabase n’est pas configuré" };
-  }
+function dbError(error: { code?: string; message: string }): string {
+  if (error.code === "23505") return "Cet identifiant (slug) est déjà utilisé par un autre programme. Choisissez-en un autre.";
+  return error.message;
+}
 
-  const { createClient } = await import("@/lib/supabase/server");
-  const supabase = await createClient();
-
-  const { error } = await supabase.from("programs").insert(parsed);
-  if (error) return { error: error.message };
-
+function revalidateProgram(...slugs: (string | null | undefined)[]) {
   revalidatePath("/");
+  revalidatePath("/sitemap.xml");
+  for (const slug of new Set(slugs.filter(Boolean))) revalidatePath(`/voyages/${slug}`);
+  // Other trip pages list this one in "Ou bien partir vers", the footer and the form.
+  revalidatePath("/voyages/[slug]", "page");
   revalidatePath("/admin/programs");
+  revalidatePath("/admin/dashboard");
+}
+
+async function client() {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return null;
+  const { createClient } = await import("@/lib/supabase/server");
+  return createClient();
+}
+
+export async function createProgram(data: ProgramInput): Promise<Result> {
+  const parsed = programSchema.safeParse(data);
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const supabase = await client();
+  if (!supabase) return { error: "Supabase n’est pas configuré" };
+
+  const row = normalizeProgramInput(parsed.data);
+  const { error } = await supabase.from("programs").insert(row);
+  if (error) return { error: dbError(error) };
+
+  revalidateProgram(row.slug);
   return { success: true };
 }
 
-export async function updateProgram(id: string, data: z.infer<typeof programSchema>) {
-  const parsed = programSchema.parse(data);
+export async function updateProgram(id: string, data: ProgramInput): Promise<Result> {
+  const parsed = programSchema.safeParse(data);
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const supabase = await client();
+  if (!supabase) return { error: "Supabase n’est pas configuré" };
 
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return { error: "Supabase n’est pas configuré" };
-  }
+  const { data: before } = await supabase.from("programs").select("slug").eq("id", id).maybeSingle();
+  const row = normalizeProgramInput(parsed.data);
+  const { error } = await supabase.from("programs").update(row).eq("id", id);
+  if (error) return { error: dbError(error) };
 
-  const { createClient } = await import("@/lib/supabase/server");
-  const supabase = await createClient();
-
-  const { error } = await supabase.from("programs").update(parsed).eq("id", id);
-  if (error) return { error: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/admin/programs");
+  revalidateProgram(row.slug, before?.slug as string | undefined);
   return { success: true };
 }
 
-export async function deleteProgram(id: string) {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return { error: "Supabase n’est pas configuré" };
-  }
+export async function deleteProgram(id: string): Promise<Result> {
+  const supabase = await client();
+  if (!supabase) return { error: "Supabase n’est pas configuré" };
 
-  const { createClient } = await import("@/lib/supabase/server");
-  const supabase = await createClient();
-
+  const { data: before } = await supabase.from("programs").select("slug").eq("id", id).maybeSingle();
   const { error } = await supabase.from("programs").delete().eq("id", id);
   if (error) return { error: error.message };
 
-  revalidatePath("/");
-  revalidatePath("/admin/programs");
+  revalidateProgram(before?.slug as string | undefined);
   return { success: true };
 }
 
-export async function toggleProgramPublished(id: string, is_published: boolean) {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return { error: "Supabase n’est pas configuré" };
-  }
+export async function toggleProgramPublished(id: string, is_published: boolean): Promise<Result> {
+  const supabase = await client();
+  if (!supabase) return { error: "Supabase n’est pas configuré" };
 
-  const { createClient } = await import("@/lib/supabase/server");
-  const supabase = await createClient();
-
-  const { error } = await supabase.from("programs").update({ is_published }).eq("id", id);
+  const { data: row, error } = await supabase
+    .from("programs")
+    .update({ is_published })
+    .eq("id", id)
+    .select("slug")
+    .maybeSingle();
   if (error) return { error: error.message };
 
-  revalidatePath("/");
-  revalidatePath("/admin/programs");
+  revalidateProgram(row?.slug as string | undefined);
   return { success: true };
+}
+
+/** Unpublished copy with a free slug: the bag list, inclusions and questions are mostly shared. */
+export async function duplicateProgram(id: string): Promise<Result> {
+  const supabase = await client();
+  if (!supabase) return { error: "Supabase n’est pas configuré" };
+
+  const { data: src, error: readError } = await supabase.from("programs").select("*").eq("id", id).maybeSingle();
+  if (readError || !src) return { error: readError?.message || "Programme introuvable." };
+
+  const base = `${String(src.slug).replace(/-copie(-\d+)?$/, "")}-copie`;
+  const { data: taken } = await supabase.from("programs").select("slug").like("slug", `${base}%`);
+  const used = new Set((taken ?? []).map((r) => r.slug as string));
+  let slug = base;
+  for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+
+  const copy = { ...src } as Record<string, unknown>;
+  delete copy.id;
+  delete copy.created_at;
+  delete copy.updated_at;
+  copy.slug = slug;
+  copy.title = `${src.title} (copie)`;
+  copy.is_published = false;
+  copy.display_order = (Number(src.display_order) || 0) + 1;
+
+  const { data: inserted, error } = await supabase.from("programs").insert(copy).select("id").single();
+  if (error) return { error: dbError(error) };
+
+  revalidatePath("/admin/programs");
+  return { success: true, id: inserted?.id as string };
 }

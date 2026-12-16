@@ -3,13 +3,21 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+// Sections show on the home page, and their titles in the header and footer of every trip page.
+function revalidateSite() {
+  revalidatePath("/");
+  revalidatePath("/voyages/[slug]", "page");
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/admin/sections");
+}
+
 const sectionSchema = z.object({
   section_key: z.string().min(1),
   title: z.string().min(1),
   nav_title: z.string().min(1),
   subtitle: z.string().optional().default(""),
   content: z.record(z.string(), z.unknown()).default({}),
-  layout_type: z.enum(["text-left", "text-right", "centered", "full-bleed", "grid"]),
+  layout_type: z.enum(["text-left", "text-right", "centered", "full-bleed", "grid", "faq", "map"]),
   background_image: z.string().optional().default(""),
   is_visible: z.boolean().default(true),
   display_order: z.coerce.number().default(0),
@@ -28,8 +36,7 @@ export async function createSection(data: z.infer<typeof sectionSchema>) {
   const { error } = await supabase.from("dynamic_sections").insert(parsed);
   if (error) return { error: error.message };
 
-  revalidatePath("/");
-  revalidatePath("/admin/sections");
+  revalidateSite();
   return { success: true };
 }
 
@@ -46,8 +53,7 @@ export async function updateSection(id: string, data: z.infer<typeof sectionSche
   const { error } = await supabase.from("dynamic_sections").update(parsed).eq("id", id);
   if (error) return { error: error.message };
 
-  revalidatePath("/");
-  revalidatePath("/admin/sections");
+  revalidateSite();
   return { success: true };
 }
 
@@ -62,8 +68,7 @@ export async function deleteSection(id: string) {
   const { error } = await supabase.from("dynamic_sections").delete().eq("id", id);
   if (error) return { error: error.message };
 
-  revalidatePath("/");
-  revalidatePath("/admin/sections");
+  revalidateSite();
   return { success: true };
 }
 
@@ -78,7 +83,6 @@ export async function toggleSectionVisibility(id: string, is_visible: boolean) {
   const { error } = await supabase.from("dynamic_sections").update({ is_visible }).eq("id", id);
   if (error) return { error: error.message };
 
-  revalidatePath("/");
-  revalidatePath("/admin/sections");
+  revalidateSite();
   return { success: true };
 }

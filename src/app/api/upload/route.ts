@@ -11,6 +11,16 @@ export async function POST(request: Request) {
     );
   }
 
+  // Only a logged-in admin may upload.
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Connexion requise" }, { status: 401 });
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
@@ -31,11 +41,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const { createClient } = await import("@/lib/supabase/server");
-    const supabase = await createClient();
-
     // Generate unique filename
-    const ext = file.name.split(".").pop() || "bin";
+    const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
     const folder = file.type.startsWith("audio/") ? "audio" : "images";
     const fileName = `${folder}/${Date.now()}-${Math.random().toString(36).substring(7)}.${ext}`;
 

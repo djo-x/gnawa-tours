@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import type { DynamicSection, LayoutType } from "@/types/section";
 import { MediaLibraryDialog } from "@/components/admin/media-library-dialog";
 import { useMediaLibrary } from "@/hooks/use-media-library";
+import { Hint, MoveButtons, move } from "@/components/admin/fields";
 
 interface SectionFormProps {
   section?: DynamicSection | null;
@@ -50,7 +51,10 @@ export function SectionForm({ section, open, onOpenChange }: SectionFormProps) {
   );
 }
 
-type GridCard = { icon: string; title: string; description: string };
+// icon is no longer edited or shown, but a stored value is kept.
+type GridCard = { icon?: string; title: string; description: string };
+
+type FaqItem = { q: string; a: string };
 
 type Quote = {
   name: string;
@@ -87,8 +91,16 @@ function SectionFormFields({
   const [gridCards, setGridCards] = useState<GridCard[]>(
     Array.isArray(content.cards)
       ? (content.cards as GridCard[])
-      : [{ icon: "compass", title: "", description: "" }]
+      : [{ title: "", description: "" }]
   );
+
+  const [faqItems, setFaqItems] = useState<FaqItem[]>(
+    Array.isArray(content.items)
+      ? (content.items as FaqItem[]).map((q) => ({ q: String(q?.q ?? ""), a: String(q?.a ?? "") }))
+      : []
+  );
+  const [mapText, setMapText] = useState(typeof content.text === "string" ? content.text : "");
+  const [mapImage, setMapImage] = useState(typeof content.image === "string" ? content.image : "");
 
   const fullBleedImages = Array.isArray(content.images)
     ? (content.images as string[])
@@ -126,7 +138,7 @@ function SectionFormFields({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerMode, setPickerMode] = useState<"single" | "multi">("single");
   const [pickerTarget, setPickerTarget] = useState<
-    "background" | "centered" | "text-side" | "slide"
+    "background" | "centered" | "text-side" | "slide" | "map"
   >("background");
   const [slideTargetIndex, setSlideTargetIndex] = useState<number | null>(null);
   const [selectedMedia, setSelectedMedia] = useState<string[]>([]);
@@ -149,11 +161,24 @@ function SectionFormFields({
         cards: gridCards
           .filter((card) => card.title || card.description)
           .map((card) => ({
-            icon: card.icon || "compass",
+            ...(card.icon ? { icon: card.icon } : {}),
             title: card.title,
             description: card.description,
           })),
       };
+    }
+
+    if (layoutType === "faq") {
+      parsedContent = {
+        items: faqItems
+          .map((q) => ({ q: q.q.trim(), a: q.a.trim() }))
+          .filter((q) => q.q),
+      };
+    }
+
+    if (layoutType === "map") {
+      parsedContent = { text: mapText };
+      if (mapImage.trim()) parsedContent.image = mapImage.trim();
     }
 
     if (layoutType === "full-bleed") {
@@ -166,7 +191,8 @@ function SectionFormFields({
     }
 
     if (layoutType === "text-left" || layoutType === "text-right") {
-      if (useQuotes && quotes.length > 0) {
+      // Reviews mode always saves the list, even empty: the site then hides the section.
+      if (useQuotes) {
         parsedContent = {
           quotes: quotes
             .filter((quote) => quote.text.trim())
@@ -213,7 +239,7 @@ function SectionFormFields({
     setLoading(false);
   }
 
-  function openSinglePicker(target: "background" | "centered" | "text-side" | "slide", index?: number) {
+  function openSinglePicker(target: "background" | "centered" | "text-side" | "slide" | "map", index?: number) {
     return async () => {
       await refresh();
       setPickerMode("single");
@@ -277,6 +303,8 @@ function SectionFormFields({
                 <SelectItem value="centered">Centré</SelectItem>
                 <SelectItem value="full-bleed">Pleine largeur</SelectItem>
                 <SelectItem value="grid">Grille</SelectItem>
+                <SelectItem value="faq">Questions</SelectItem>
+                <SelectItem value="map">Carte</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -300,6 +328,9 @@ function SectionFormFields({
 
         <div className="space-y-2">
           <Label htmlFor="background_image">Image d’arrière‑plan</Label>
+          <p className="text-xs text-muted-foreground">
+            Utilisée par les types Grille (dunes de midi) et Témoignages (fond du soir). Vide = l’image du design.
+          </p>
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2">
               <Input
@@ -367,7 +398,7 @@ function SectionFormFields({
                 onClick={() =>
                   setGridCards((prev) => [
                     ...prev,
-                    { icon: "compass", title: "", description: "" },
+                    { title: "", description: "" },
                   ])
                 }
               >
@@ -376,40 +407,27 @@ function SectionFormFields({
             </div>
             {gridCards.map((card, i) => (
               <div key={i} className="rounded-xl border border-border/70 p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <Select
-                    value={card.icon}
-                    onValueChange={(value) => {
-                      const updated = [...gridCards];
-                      updated[i].icon = value;
-                      setGridCards(updated);
-                    }}
-                  >
-                    <SelectTrigger className="w-36">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="compass">Compass</SelectItem>
-                      <SelectItem value="shield">Shield</SelectItem>
-                      <SelectItem value="star">Star</SelectItem>
-                      <SelectItem value="heart">Heart</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setGridCards(gridCards.filter((_, idx) => idx !== i))}
-                  >
-                    <Trash2 size={16} />
-                  </Button>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-muted-foreground">Carte {i + 1}</span>
+                  <div className="flex">
+                    <MoveButtons index={i} count={gridCards.length} label={`la carte ${i + 1}`} onMove={(a, b) => setGridCards(move(gridCards, a, b))} />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Supprimer la carte ${i + 1}`}
+                      onClick={() => setGridCards(gridCards.filter((_, idx) => idx !== i))}
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+                  </div>
                 </div>
                 <Input
                   placeholder="Titre"
                   value={card.title}
                   onChange={(e) => {
                     const updated = [...gridCards];
-                    updated[i].title = e.target.value;
+                    updated[i] = { ...updated[i], title: e.target.value };
                     setGridCards(updated);
                   }}
                 />
@@ -418,7 +436,7 @@ function SectionFormFields({
                   value={card.description}
                   onChange={(e) => {
                     const updated = [...gridCards];
-                    updated[i].description = e.target.value;
+                    updated[i] = { ...updated[i], description: e.target.value };
                     setGridCards(updated);
                   }}
                   rows={3}
@@ -479,7 +497,7 @@ function SectionFormFields({
                         value={slide.url}
                         onChange={(e) => {
                           const updated = [...fullBleedSlides];
-                          updated[i].url = e.target.value;
+                          updated[i] = { ...updated[i], url: e.target.value };
                           setFullBleedSlides(updated);
                         }}
                         placeholder="URL de l’image"
@@ -487,6 +505,7 @@ function SectionFormFields({
                       <Button type="button" variant="outline" onClick={openSinglePicker("slide", i)}>
                         Choisir
                       </Button>
+                      <MoveButtons index={i} count={fullBleedSlides.length} label={`la photo ${i + 1}`} onMove={(a, b) => setFullBleedSlides(move(fullBleedSlides, a, b))} />
                       <Button
                         type="button"
                         variant="ghost"
@@ -500,7 +519,7 @@ function SectionFormFields({
                       value={slide.caption}
                       onChange={(e) => {
                         const updated = [...fullBleedSlides];
-                        updated[i].caption = e.target.value;
+                        updated[i] = { ...updated[i], caption: e.target.value };
                         setFullBleedSlides(updated);
                       }}
                       placeholder="Légende (optionnelle)"
@@ -513,6 +532,76 @@ function SectionFormFields({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {layoutType === "faq" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label>Questions</Label>
+              <Button type="button" variant="outline" onClick={() => setFaqItems((prev) => [...prev, { q: "", a: "" }])}>
+                <Plus size={16} className="mr-1" /> Ajouter une question
+              </Button>
+            </div>
+            {faqItems.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Aucune question : la section ne s’affichera pas.</p>
+            ) : null}
+            {faqItems.map((item, i) => (
+              <div key={i} className="space-y-2 rounded-xl border border-border/70 p-4">
+                <div className="flex gap-1">
+                  <Input
+                    placeholder="Question"
+                    aria-label={`Question ${i + 1}`}
+                    value={item.q}
+                    onChange={(e) => setFaqItems(faqItems.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))}
+                  />
+                  <MoveButtons index={i} count={faqItems.length} label={`la question ${i + 1}`} onMove={(a, b) => setFaqItems(move(faqItems, a, b))} />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Supprimer la question ${i + 1}`}
+                    onClick={() => setFaqItems(faqItems.filter((_, j) => j !== i))}
+                  >
+                    <Trash2 size={16} />
+                  </Button>
+                </div>
+                <Textarea
+                  placeholder="Réponse"
+                  aria-label={`Réponse ${i + 1}`}
+                  rows={3}
+                  value={item.a}
+                  onChange={(e) => setFaqItems(faqItems.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {layoutType === "map" && (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Texte de section</Label>
+              <Textarea value={mapText} onChange={(e) => setMapText(e.target.value)} rows={6} />
+              <Hint>
+                Une ligne = un paragraphe. Les points de la carte viennent des programmes publiés qui ont une latitude
+                et une longitude. La ville de départ se règle dans Paramètres.
+              </Hint>
+            </div>
+            <div className="space-y-2">
+              <Label>Image (optionnelle)</Label>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  value={mapImage}
+                  onChange={(e) => setMapImage(e.target.value)}
+                  placeholder="Collez l’URL de l’image ou choisissez dans la bibliothèque"
+                />
+                <Button type="button" variant="outline" onClick={openSinglePicker("map")}>
+                  Choisir
+                </Button>
+              </div>
+              <Hint>Gardée avec la section, mais le design actuel de la carte ne l’affiche pas.</Hint>
+            </div>
           </div>
         )}
 
@@ -554,7 +643,7 @@ function SectionFormFields({
                         value={quote.name}
                         onChange={(e) => {
                           const updated = [...quotes];
-                          updated[i].name = e.target.value;
+                          updated[i] = { ...updated[i], name: e.target.value };
                           setQuotes(updated);
                         }}
                       />
@@ -563,7 +652,7 @@ function SectionFormFields({
                         value={quote.location}
                         onChange={(e) => {
                           const updated = [...quotes];
-                          updated[i].location = e.target.value;
+                          updated[i] = { ...updated[i], location: e.target.value };
                           setQuotes(updated);
                         }}
                       />
@@ -573,7 +662,7 @@ function SectionFormFields({
                       value={quote.text}
                       onChange={(e) => {
                         const updated = [...quotes];
-                        updated[i].text = e.target.value;
+                        updated[i] = { ...updated[i], text: e.target.value };
                         setQuotes(updated);
                       }}
                       rows={3}
@@ -588,20 +677,24 @@ function SectionFormFields({
                           value={quote.rating}
                           onChange={(e) => {
                             const updated = [...quotes];
-                            updated[i].rating = parseInt(e.target.value) || 5;
+                            updated[i] = { ...updated[i], rating: parseInt(e.target.value) || 5 };
                             setQuotes(updated);
                           }}
                           className="w-20"
                         />
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setQuotes(quotes.filter((_, idx) => idx !== i))}
-                      >
-                        <Trash2 size={16} />
-                      </Button>
+                      <div className="flex">
+                        <MoveButtons index={i} count={quotes.length} label={`l’avis ${i + 1}`} onMove={(a, b) => setQuotes(move(quotes, a, b))} />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Supprimer l’avis ${i + 1}`}
+                          onClick={() => setQuotes(quotes.filter((_, idx) => idx !== i))}
+                        >
+                          <Trash2 size={16} />
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -679,6 +772,7 @@ function SectionFormFields({
           if (pickerTarget === "background") setBackgroundImage(url);
           if (pickerTarget === "centered") setCenteredImage(url);
           if (pickerTarget === "text-side") setTextSideImage(url);
+          if (pickerTarget === "map") setMapImage(url);
           if (pickerTarget === "slide" && slideTargetIndex !== null) {
             setFullBleedSlides((prev) =>
               prev.map((slide, idx) =>
