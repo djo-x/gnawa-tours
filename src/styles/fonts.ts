@@ -1,15 +1,15 @@
-import { Bodoni_Moda, Space_Grotesk } from "next/font/google";
+// Public site fonts. The admin keeps its own (see admin-fonts.ts) so visitors never download them.
+import { Albert_Sans, Marcellus } from "next/font/google";
 
-export const bodoni = Bodoni_Moda({
+export const marcellus = Marcellus({
   subsets: ["latin"],
-  variable: "--font-bodoni",
+  weight: "400",
+  variable: "--font-marcellus",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
 });
 
-export const spaceGrotesk = Space_Grotesk({
+export const albertSans = Albert_Sans({
   subsets: ["latin"],
-  variable: "--font-space",
+  variable: "--font-albert",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
 });

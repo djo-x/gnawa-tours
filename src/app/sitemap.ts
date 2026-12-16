@@ -1,14 +1,18 @@
 import type { MetadataRoute } from "next";
+import { getSiteContent } from "@/lib/content";
+import { absoluteUrl } from "@/lib/site";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://gnawatours.com";
+export const dynamic = "force-dynamic";
 
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const { programs } = await getSiteContent();
   return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1,
-    },
+    { url: absoluteUrl("/"), changeFrequency: "weekly", priority: 1 },
+    ...programs.map((p) => ({
+      url: absoluteUrl(`/voyages/${p.slug}`),
+      ...(p.updated_at ? { lastModified: new Date(p.updated_at) } : {}),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
   ];
 }

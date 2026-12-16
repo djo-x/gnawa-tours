@@ -1,166 +1,66 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { sendBookingNotificationEmail } from "@/lib/notifications/send-booking-email";
-import { sendTelegramBookingNotification } from "@/lib/notifications/send-telegram-booking";
+import { getGeoCountryFromHeaders } from "@/lib/geo";
+import { digitsOnly } from "@/lib/site";
 
 const bookingSchema = z.object({
-  full_name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
-  email: z.string().email("Adresse e‑mail invalide"),
-  phone: z.string().optional().default(""),
-  program_id: z.string().optional().default(""),
-  group_size: z.number().int().min(1).max(20).default(1),
-  message: z.string().optional().default(""),
-  origin_country: z.string().optional().default("INTL"),
+  full_name: z.string().trim().min(2, "Indiquez votre nom.").max(120),
+  phone: z
+    .string()
+    .trim()
+    .max(40)
+    .refine((v) => digitsOnly(v).length >= 9, "Indiquez un numéro de téléphone complet."),
+  program_id: z.union([z.literal(""), z.uuid()]).optional().default(""),
+  group_size: z.coerce.number().int().min(1).max(20).default(2),
+  message: z.string().trim().max(200).optional().default(""),
+  website: z.string().max(200).optional().default(""), // honeypot: people leave it empty
 });
 
-function getBaseUrl(): string {
-  const url = process.env.NEXT_PUBLIC_APP_URL;
-  if (url) return url.replace(/\/$/, "");
-  const vercel = process.env.VERCEL_URL;
-  if (vercel) return `https://${vercel}`;
-  return "http://localhost:3000";
-}
+const GENERIC_ERROR = "Votre demande n’a pas pu être enregistrée.";
 
 export async function POST(request: Request) {
+  let body: unknown;
   try {
-    const body = await request.json();
-    const data = bookingSchema.parse(body);
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Demande invalide." }, { status: 400 });
+  }
 
-    let createdId: string | undefined;
+  const parsed = bookingSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message || "Demande invalide." }, { status: 400 });
+  }
+  const data = parsed.data;
 
-    if (
-      process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    ) {
-      const { createClient } = await import("@/lib/supabase/server");
-      const supabase = await createClient();
+  // A bot filled the hidden field: answer as usual, save nothing.
+  if (data.website) return NextResponse.json({ success: true });
 
-      const { data: inserted, error } = await supabase
-        .from("bookings")
-        .insert({
-          full_name: data.full_name,
-          email: data.email,
-          phone: data.phone || null,
-          program_id: data.program_id || null,
-          group_size: data.group_size,
-          message: data.message || null,
-          origin_country: data.origin_country || "INTL",
-          status: "new",
-        })
-        .select()
-        .single();
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return NextResponse.json({ success: true });
+  }
 
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
-      }
-
-      if (inserted) {
-        createdId = inserted.id;
-        let programTitle: string | null = null;
-        if (inserted.program_id) {
-          const { data: program } = await supabase
-            .from("programs")
-            .select("title")
-            .eq("id", inserted.program_id)
-            .single();
-          programTitle = program?.title ?? null;
-        }
-
-        const baseUrl = getBaseUrl();
-        const adminBookingUrl = `${baseUrl}/admin/bookings/${inserted.id}`;
-        const payload = {
-          id: inserted.id,
-          full_name: inserted.full_name,
-          email: inserted.email,
-          phone: inserted.phone,
-          group_size: inserted.group_size ?? 1,
-          message: inserted.message,
-          origin_country: inserted.origin_country,
-          program_title: programTitle,
-        };
-
-        const { data: settingsRows } = await supabase
-          .from("site_settings")
-          .select("key, value")
-          .in("key", [
-            "notification_admin_emails",
-            "notification_telegram_chat_ids",
-            "notification_telegram_enabled",
-          ]);
-
-        const settingsMap: Record<string, unknown> = {};
-        for (const row of settingsRows ?? []) {
-          settingsMap[row.key] = row.value;
-        }
-
-        function toEmailList(v: unknown): string[] {
-          if (Array.isArray(v)) {
-            return v.filter((x): x is string => typeof x === "string" && x.trim() !== "");
-          }
-          if (typeof v === "string" && v.trim()) {
-            return v.split(",").map((s) => s.trim()).filter(Boolean);
-          }
-          return [];
-        }
-        function toChatIdList(v: unknown): string[] {
-          if (Array.isArray(v)) {
-            return v.filter((x): x is string => typeof x === "string" && String(x).trim() !== "");
-          }
-          if (typeof v === "string" && v.trim()) {
-            return v.split(",").map((s) => s.trim()).filter(Boolean);
-          }
-          return [];
-        }
-
-        const adminEmails = toEmailList(settingsMap.notification_admin_emails);
-        const telegramChatIds = toChatIdList(settingsMap.notification_telegram_chat_ids);
-        const telegramEnabled =
-          settingsMap.notification_telegram_enabled === true ||
-          settingsMap.notification_telegram_enabled === "true" ||
-          settingsMap.notification_telegram_enabled === 1;
-
-        const emailPromise = sendBookingNotificationEmail(
-          payload,
-          adminBookingUrl,
-          adminEmails
-        );
-        const telegramPromise =
-          telegramEnabled && telegramChatIds.length > 0
-            ? sendTelegramBookingNotification(payload, adminBookingUrl, telegramChatIds)
-            : Promise.resolve({ success: true });
-
-        const [emailResult, telegramResult] = await Promise.allSettled([
-          emailPromise,
-          telegramPromise,
-        ]);
-
-        if (emailResult.status === "rejected") {
-          console.error("[bookings] Resend notification failed:", emailResult.reason);
-        } else if (emailResult.value && !emailResult.value.success) {
-          console.error("[bookings] Resend error:", emailResult.value.error);
-        }
-        if (telegramResult.status === "rejected") {
-          console.error("[bookings] Telegram notification failed:", telegramResult.reason);
-        } else if (telegramResult.value && !telegramResult.value.success) {
-          console.error("[bookings] Telegram error:", (telegramResult.value as { error?: string }).error);
-        }
-      }
-    }
-
-    return NextResponse.json({
-      success: true,
-      ...(createdId != null && { id: createdId }),
+  try {
+    const { createClient } = await import("@/lib/supabase/server");
+    const supabase = await createClient();
+    // No .select() after the insert: visitors may insert bookings but not read them,
+    // and asking for the row back makes Postgres refuse the whole insert.
+    const { error } = await supabase.from("bookings").insert({
+      full_name: data.full_name,
+      email: null,
+      phone: data.phone,
+      program_id: data.program_id || null,
+      group_size: data.group_size,
+      message: data.message || null,
+      origin_country: getGeoCountryFromHeaders(request.headers) || "INTL",
+      status: "new",
     });
-  } catch (err) {
-    if (err instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: err.issues[0].message },
-        { status: 400 }
-      );
+    if (error) {
+      console.error("[bookings] insert failed:", error.message);
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
     }
-    return NextResponse.json(
-      { error: "Erreur interne du serveur" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("[bookings] unexpected error:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 }

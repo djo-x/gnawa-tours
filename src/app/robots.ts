@@ -1,7 +1,8 @@
+import { siteUrl } from "@/lib/site";
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://gnawatours.com";
+  const baseUrl = siteUrl();
 
   return {
     rules: [

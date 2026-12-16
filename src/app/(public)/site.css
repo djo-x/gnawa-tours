@@ -240,7 +240,7 @@ body:has(.site)::before,body:has(.site)::after{content:none;display:none}
 .site .trips.many .trip-c{flex:1 1 30%;min-height:min(76svh,700px)}.site .trips.many{min-height:0}
 .site .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .site .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.site .lb img{user-select:none;-webkit-user-drag:none}
+.site .lbi{min-height:0;height:100%;touch-action:pan-y}.site .lb img{user-select:none;-webkit-user-drag:none}
 .site .music{position:fixed;right:clamp(12px,2vw,24px);bottom:clamp(12px,2vw,24px);z-index:35;width:48px;height:48px;display:grid;place-items:center;border:1px solid rgba(232,184,114,.7);background:var(--deep);color:var(--brass);cursor:pointer}
 .site .music:hover{background:var(--dune)}.site .music[aria-pressed=true]{background:var(--brass);color:var(--deep)}
 @media(max-width:900px){.site.on-trip .music{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
