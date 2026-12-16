@@ -67,7 +67,7 @@ const inside = (b: Box) =>
     [b[2], b[1]],
     [b[0], b[3]],
     [b[2], b[3]],
-  ].every(([x, y]) => Math.hypot(x - CX, y - CY) <= R - 4);
+  ].every(([x, y]) => Math.hypot(x - CX, y - CY) <= R + 6);
 
 /**
  * Put each label where it fits: inside the inset, clear of other labels and points.

@@ -77,7 +77,7 @@ export function Gallery({ shots, limit }: { shots: Shot[]; limit?: number }) {
             aria-label={`Agrandir : ${s.caption || `photo ${i + 1}`}`}
             onClick={(e) => open(i, e.currentTarget)}
           >
-            <Img src={s.src} alt={s.caption} sizes="(max-width:700px) 100vw, 40vw" />
+            <Img src={s.src} alt={s.caption} sizes="(max-width:700px) 100vw, 60vw" />
             {s.caption ? <span>{s.caption}</span> : null}
           </button>
         ))}
