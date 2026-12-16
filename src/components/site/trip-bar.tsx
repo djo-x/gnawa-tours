@@ -6,10 +6,11 @@ import { useEffect, useState } from "react";
 export function TripBar({ price, duration }: { price: string; duration: string }) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
-    const form = document.querySelector("#reserver form");
-    if (!form || typeof IntersectionObserver === "undefined") return;
+    // The booking block, not the <form>: the form is replaced by "Votre message est prêt".
+    const block = document.querySelector("#reserver .book");
+    if (!block || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(([entry]) => setHidden(entry.isIntersecting), { threshold: 0 });
-    io.observe(form);
+    io.observe(block);
     return () => io.disconnect();
   }, []);
   return (
