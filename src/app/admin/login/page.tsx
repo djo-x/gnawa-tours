@@ -1,17 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { LoginForm } from "./login-form";
 
-function LoginFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center px-6">
-      <div className="text-muted-foreground">Chargement...</div>
-    </div>
-  );
-}
+export const metadata: Metadata = { title: "Connexion" };
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<LoginFallback />}>
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
       <LoginForm />
     </Suspense>
   );

@@ -39,11 +39,16 @@ export async function createProgram(data: ProgramInput): Promise<Result> {
   if (!supabase) return { error: "Supabase n’est pas configuré" };
 
   const row = normalizeProgramInput(parsed.data);
-  const { error } = await supabase.from("programs").insert(row);
+  // New trips go last unless an order was chosen.
+  if (!row.display_order) {
+    const { data: last } = await supabase.from("programs").select("display_order").order("display_order", { ascending: false }).limit(1).maybeSingle();
+    row.display_order = (Number(last?.display_order) || 0) + 1;
+  }
+  const { data: inserted, error } = await supabase.from("programs").insert(row).select("id").single();
   if (error) return { error: dbError(error) };
 
   revalidateProgram(row.slug);
-  return { success: true };
+  return { success: true, id: inserted?.id as string };
 }
 
 export async function updateProgram(id: string, data: ProgramInput): Promise<Result> {
@@ -117,4 +122,31 @@ export async function duplicateProgram(id: string): Promise<Result> {
 
   revalidatePath("/admin/programs");
   return { success: true, id: inserted?.id as string };
+}
+
+/** Move a trip one place up or down in the list shown on the site. */
+export async function moveProgram(id: string, direction: "up" | "down"): Promise<Result> {
+  const supabase = await client();
+  if (!supabase) return { error: "Supabase n’est pas configuré" };
+  const { data, error } = await supabase.from("programs").select("id, display_order").order("display_order").order("created_at");
+  if (error || !data) return { error: error?.message || "Liste introuvable." };
+
+  const ids = data.map((r) => r.id as string);
+  const from = ids.indexOf(id);
+  const to = direction === "up" ? from - 1 : from + 1;
+  if (from < 0 || to < 0 || to >= ids.length) return { success: true };
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+
+  const results = await Promise.all(
+    ids.map((rowId, i) =>
+      Number(data.find((r) => r.id === rowId)?.display_order) === i + 1
+        ? null
+        : supabase.from("programs").update({ display_order: i + 1 }).eq("id", rowId)
+    )
+  );
+  const failed = results.find((r) => r?.error);
+  if (failed?.error) return { error: failed.error.message };
+
+  revalidateProgram();
+  return { success: true };
 }

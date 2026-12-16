@@ -1,59 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, ExternalLink, MapPin, Moon, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createProgram, updateProgram } from "@/app/admin/actions/programs";
 import type { Difficulty, Program } from "@/types/program";
 import type { ProgramInput } from "@/lib/program-schema";
-import { slugify } from "@/lib/site";
-import { Hint, ImageField, ImageList, MoveButtons, Part, StringList, move } from "@/components/admin/fields";
-
-interface ProgramFormProps {
-  program?: Program | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-const CLOSE_WARNING = "Des modifications ne sont pas enregistrées. Fermer quand même ?";
-
-export function ProgramForm({ program, open, onOpenChange }: ProgramFormProps) {
-  const formKey = `${program?.id ?? "new"}-${open ? "open" : "closed"}`;
-  const dirtyRef = useRef(false);
-
-  const requestClose = (next: boolean) => {
-    if (!next && dirtyRef.current && !window.confirm(CLOSE_WARNING)) return;
-    if (!next) dirtyRef.current = false;
-    onOpenChange(next);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={requestClose}>
-      <DialogContent className="glass-panel max-h-[90vh] max-w-4xl overflow-y-auto border-gold/25">
-        <DialogHeader>
-          <DialogTitle>{program ? "Modifier le programme" : "Nouveau programme"}</DialogTitle>
-          <DialogDescription>Tout ce qui s’affiche sur la page du voyage se modifie ici.</DialogDescription>
-        </DialogHeader>
-        <ProgramFormFields
-          key={formKey}
-          program={program}
-          onDirtyChange={(d) => (dirtyRef.current = d)}
-          onCancel={() => requestClose(false)}
-          onSaved={() => {
-            dirtyRef.current = false;
-            onOpenChange(false);
-          }}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
+import { LEVEL, slugify } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import { Field, Hint, LiveBadge, PageHeader, Panel, SaveBar, Switch, useConfirm, useLeaveWarning } from "@/components/admin/kit";
+import { ImageField, ImageList, MoveButtons, RemoveButton, StringList, move } from "@/components/admin/fields";
 
 type Day = { title: string; description: string; night: string; image: string };
 
@@ -152,326 +113,422 @@ export function toPayload(f: FormState): ProgramInput {
   };
 }
 
-function ProgramFormFields({
-  program,
-  onDirtyChange,
-  onCancel,
-  onSaved,
-}: {
-  program?: Program | null;
-  onDirtyChange: (dirty: boolean) => void;
-  onCancel: () => void;
-  onSaved: () => void;
-}) {
-  const initial = useMemo(() => toFormState(program), [program]);
-  const [f, setF] = useState<FormState>(initial);
-  const [loading, setLoading] = useState(false);
-  const [slugTouched, setSlugTouched] = useState(Boolean(program));
-  const dirty = useMemo(() => JSON.stringify(f) !== JSON.stringify(initial), [f, initial]);
+const PARTS = [
+  { id: "essentiel", label: "L’essentiel" },
+  { id: "prix", label: "Prix et dates" },
+  { id: "photos", label: "Photos" },
+  { id: "jours", label: "Jour par jour" },
+  { id: "inclus", label: "Inclus et sac" },
+  { id: "questions", label: "Questions" },
+  { id: "carte", label: "Position sur la carte" },
+];
 
-  useEffect(() => {
-    onDirtyChange(dirty);
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, onDirtyChange]);
+const FORM_ID = "program-form";
+
+export function ProgramEditor({ program }: { program: Program | null }) {
+  const router = useRouter();
+  const initial = useMemo(() => toFormState(program), [program]);
+  const [baseline, setBaseline] = useState(initial);
+  const [f, setF] = useState<FormState>(initial);
+  const [saving, setSaving] = useState(false);
+  const [slugTouched, setSlugTouched] = useState(Boolean(program));
+  const [openDay, setOpenDay] = useState<number | null>(program ? null : 0);
+  const { confirm, dialog } = useConfirm();
+  const dirty = useMemo(() => JSON.stringify(f) !== JSON.stringify(baseline), [f, baseline]);
+  useLeaveWarning(dirty);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((prev) => ({ ...prev, [k]: v }));
   const setDay = (i: number, patch: Partial<Day>) =>
-    set("itinerary", f.itinerary.map((d, j) => (j === i ? { ...d, ...patch } : d)));
+    setF((prev) => ({ ...prev, itinerary: prev.itinerary.map((d, j) => (j === i ? { ...d, ...patch } : d)) }));
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setLoading(true);
+    setSaving(true);
     const payload = toPayload(f);
     const result = program ? await updateProgram(program.id, payload) : await createProgram(payload);
-    setLoading(false);
+    setSaving(false);
     if (result.error) {
-      toast.error(result.error);
+      toast.error("Le voyage n’a pas été enregistré.", { description: result.error });
       return;
     }
-    toast.success(program ? "Programme mis à jour" : "Programme créé");
-    onSaved();
+    setBaseline(f);
+    if (!program && result.id) {
+      toast.success("Voyage créé", { description: f.is_published ? "Il est en ligne." : "Il est hors ligne pour l’instant." });
+      router.replace(`/admin/programs/${result.id}`);
+      return;
+    }
+    toast.success("Modifications enregistrées", { description: f.is_published ? "Le site est à jour." : undefined });
+    router.refresh();
   }
 
+  const leave = async (e: React.MouseEvent) => {
+    if (!dirty) return;
+    e.preventDefault();
+    const ok = await confirm({
+      title: "Quitter sans enregistrer ?",
+      description: "Les modifications de ce voyage seront perdues.",
+      confirmLabel: "Quitter sans enregistrer",
+      cancelLabel: "Rester",
+      danger: true,
+    });
+    if (ok) router.push("/admin/programs");
+  };
+
+  const mapsUrl =
+    f.latitude && f.longitude ? `https://www.google.com/maps?q=${encodeURIComponent(`${f.latitude},${f.longitude}`)}` : null;
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <Part title="Essentiel">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="title">Titre *</Label>
-            <Input
-              id="title"
-              required
-              value={f.title}
-              onChange={(e) => {
-                const title = e.target.value;
-                setF((prev) => ({ ...prev, title, slug: slugTouched ? prev.slug : slugify(title) }));
-              }}
+    <>
+      <PageHeader
+        back={{ href: "/admin/programs", label: "Voyages", onClick: leave }}
+        title={f.title.trim() || (program ? "Sans titre" : "Nouveau voyage")}
+        badge={program ? <LiveBadge live={baseline.is_published} on="En ligne" off="Hors ligne" /> : null}
+        actions={
+          program && baseline.is_published ? (
+            <Button variant="outline" asChild>
+              <a href={`/voyages/${program.slug}`} target="_blank" rel="noopener noreferrer">
+                <ExternalLink /> Voir sur le site
+              </a>
+            </Button>
+          ) : null
+        }
+      />
+
+      <div className="grid gap-8 lg:grid-cols-[11rem_1fr]">
+        <nav aria-label="Parties du voyage" className="hidden lg:block">
+          <ul className="sticky top-8 space-y-0.5 text-sm">
+            {PARTS.map((p) => (
+              <li key={p.id}>
+                <a href={`#${p.id}`} className="block rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+                  {p.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <form id={FORM_ID} onSubmit={handleSubmit} className="min-w-0 space-y-6">
+          <Panel>
+            <Switch
+              id="is_published"
+              checked={f.is_published}
+              onChange={(v) => set("is_published", v)}
+              label="En ligne sur le site"
+              description={
+                f.is_published
+                  ? "Visible dans « Nos voyages », sur la carte et avec sa propre page."
+                  : "Caché du site. Vous pouvez le préparer tranquillement, puis le mettre en ligne."
+              }
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="slug">Identifiant dans l’adresse (slug) *</Label>
-            <Input
-              id="slug"
-              required
-              value={f.slug}
-              onChange={(e) => {
-                setSlugTouched(true);
-                set("slug", e.target.value);
-              }}
-              onBlur={() => set("slug", slugify(f.slug))}
-            />
-            <Hint>Adresse de la page : /voyages/{f.slug || "…"}</Hint>
-          </div>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="description">Description</Label>
-          <Textarea id="description" rows={6} value={f.description} onChange={(e) => set("description", e.target.value)} />
-          <Hint>La première ligne s’affiche en grand et sur la carte du voyage. Les lignes suivantes forment les paragraphes.</Hint>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-2">
-            <Label htmlFor="duration">Durée *</Label>
-            <Input id="duration" required value={f.duration} placeholder="6 jours / 5 nuits" onChange={(e) => set("duration", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="difficulty">Difficulté</Label>
-            <Select value={f.difficulty} onValueChange={(v) => set("difficulty", v as Difficulty)}>
-              <SelectTrigger id="difficulty">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="easy">Facile</SelectItem>
-                <SelectItem value="moderate">Modéré</SelectItem>
-                <SelectItem value="challenging">Difficile</SelectItem>
-                <SelectItem value="expert">Expert</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="display_order">Ordre d’affichage</Label>
-            <Input id="display_order" type="number" value={f.display_order} onChange={(e) => set("display_order", e.target.value)} />
-          </div>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="notice">Avertissement</Label>
-          <Textarea id="notice" rows={2} value={f.notice} onChange={(e) => set("notice", e.target.value)} />
-          <Hint>Affiché dans un cadre sous la description. Vide = pas de cadre.</Hint>
-        </div>
-        <div className="space-y-2">
-          <Label>Points forts</Label>
-          <StringList items={f.highlights} onChange={(v) => set("highlights", v)} addLabel="Ajouter un point fort" itemLabel="point fort" />
-        </div>
-        <div className="space-y-2">
-          <Label>En bref</Label>
-          <Hint>Lignes ajoutées sous Durée et Difficulté, par exemple « Transport : 4x4 avec guides locaux ».</Hint>
-          {f.facts.map((fact, i) => (
-            <div key={i} className="flex gap-1">
-              <Input
-                value={fact.label}
-                placeholder="Libellé"
-                aria-label={`Libellé ${i + 1}`}
-                className="max-w-[12rem]"
-                onChange={(e) => set("facts", f.facts.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-              />
-              <Input
-                value={fact.value}
-                placeholder="Valeur"
-                aria-label={`Valeur ${i + 1}`}
-                onChange={(e) => set("facts", f.facts.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
-              />
-              <MoveButtons index={i} count={f.facts.length} label={`la ligne ${i + 1}`} onMove={(a, b) => set("facts", move(f.facts, a, b))} />
-              <Button type="button" variant="ghost" size="icon" aria-label={`Supprimer la ligne ${i + 1}`} onClick={() => set("facts", f.facts.filter((_, j) => j !== i))}>
-                <Trash2 size={16} />
-              </Button>
+          </Panel>
+
+          <Panel id="essentiel" title="L’essentiel" description="Ce que le visiteur lit en premier.">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Nom du voyage" htmlFor="title">
+                <Input
+                  id="title"
+                  required
+                  value={f.title}
+                  placeholder="Tadrart Rouge"
+                  onChange={(e) => {
+                    const title = e.target.value;
+                    setF((prev) => ({ ...prev, title, slug: slugTouched ? prev.slug : slugify(title) }));
+                  }}
+                />
+              </Field>
+              <Field label="Adresse de la page" htmlFor="slug" hint="Remplie automatiquement à partir du nom. Changez-la seulement si nécessaire.">
+                <div className="flex rounded-md shadow-xs">
+                  <span className="inline-flex items-center rounded-l-md border border-r-0 border-input bg-secondary px-2.5 text-sm text-muted-foreground">
+                    /voyages/
+                  </span>
+                  <Input
+                    id="slug"
+                    required
+                    className="rounded-l-none shadow-none"
+                    value={f.slug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      set("slug", e.target.value);
+                    }}
+                    onBlur={() => set("slug", slugify(f.slug))}
+                  />
+                </div>
+              </Field>
             </div>
-          ))}
-          <Button type="button" variant="outline" onClick={() => set("facts", [...f.facts, { label: "", value: "" }])}>
-            <Plus size={16} className="mr-1" /> Ajouter une ligne
-          </Button>
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            id="is_published"
-            checked={f.is_published}
-            onChange={(e) => set("is_published", e.target.checked)}
-            className="h-4 w-4"
-          />
-          <Label htmlFor="is_published">Publié sur le site</Label>
-        </div>
-      </Part>
 
-      <Part title="Prix et dates">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="price_eur">Prix (EUR)</Label>
-            <Input id="price_eur" type="number" min="0" step="1" value={f.price_eur} onChange={(e) => set("price_eur", e.target.value)} />
-            <Hint>Vide = Prix sur demande. Affiché aux visiteurs hors d’Algérie.</Hint>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="price_dzd">Prix (DZD)</Label>
-            <Input id="price_dzd" type="number" min="0" step="1" value={f.price_dzd} onChange={(e) => set("price_dzd", e.target.value)} />
-            <Hint>Vide = Prix sur demande. Affiché aux visiteurs en Algérie.</Hint>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="start_date">Date de début</Label>
-            <Input id="start_date" type="date" value={f.start_date} onChange={(e) => set("start_date", e.target.value)} />
-            <Hint>Vide = Dates sur demande.</Hint>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="end_date">Date de fin</Label>
-            <Input id="end_date" type="date" value={f.end_date} onChange={(e) => set("end_date", e.target.value)} />
-          </div>
-        </div>
-      </Part>
+            <Field
+              label="Description"
+              htmlFor="description"
+              hint="La première ligne est l’accroche : elle s’affiche en grand et sur la carte du voyage. Chaque ligne suivante devient un paragraphe."
+            >
+              <Textarea id="description" rows={6} value={f.description} onChange={(e) => set("description", e.target.value)} />
+            </Field>
 
-      <Part title="Photos">
-        <div className="space-y-2">
-          <Label>Photo de couverture</Label>
-          <ImageField value={f.cover_image} onChange={(v) => set("cover_image", v)} label="photo de couverture" previewClassName="h-40 w-full" />
-          <Hint>En plein écran en haut de la page, et sur la carte du voyage.</Hint>
-        </div>
-        <div className="space-y-2">
-          <Label>En images (galerie)</Label>
-          <ImageList urls={f.gallery_urls} onChange={(v) => set("gallery_urls", v)} label="galerie" />
-        </div>
-      </Part>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Durée" htmlFor="duration">
+                <Input id="duration" required value={f.duration} placeholder="6 jours / 5 nuits" onChange={(e) => set("duration", e.target.value)} />
+              </Field>
+              <Field label="Niveau" htmlFor="difficulty">
+                <Select value={f.difficulty} onValueChange={(v) => set("difficulty", v as Difficulty)}>
+                  <SelectTrigger id="difficulty" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(LEVEL) as Difficulty[]).map((d) => (
+                      <SelectItem key={d} value={d}>
+                        {LEVEL[d]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
 
-      <Part title="Jour par jour">
-        {f.itinerary.length === 0 ? <p className="text-sm text-muted-foreground">Aucun jour pour le moment.</p> : null}
-        {f.itinerary.map((d, i) => (
-          <div key={i} className="space-y-3 rounded-xl border border-border/70 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="font-heading text-lg">Jour {i + 1}</h4>
-              <div className="flex">
-                <MoveButtons index={i} count={f.itinerary.length} label={`le jour ${i + 1}`} onMove={(a, b) => set("itinerary", move(f.itinerary, a, b))} />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Supprimer le jour ${i + 1}`}
-                  onClick={() => set("itinerary", f.itinerary.filter((_, j) => j !== i))}
-                >
-                  <Trash2 size={16} />
+            <Field label="Points forts" hint="Les moments clés du voyage, affichés en liste sur sa page.">
+              <StringList items={f.highlights} onChange={(v) => set("highlights", v)} addLabel="Ajouter un point fort" itemLabel="point fort" placeholder="Coucher de soleil à Tin Merzouga" />
+            </Field>
+
+            <Field label="En bref" optional hint="Lignes ajoutées sous la durée et le niveau, par exemple Transport : 4x4 avec guides locaux.">
+              <div className="space-y-1.5">
+                {f.facts.map((fact, i) => (
+                  <div key={i} className="flex items-center gap-1">
+                    <Input
+                      value={fact.label}
+                      placeholder="Transport"
+                      aria-label={`Intitulé ${i + 1}`}
+                      className="max-w-[10rem]"
+                      onChange={(e) => set("facts", f.facts.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+                    />
+                    <Input
+                      value={fact.value}
+                      placeholder="4x4 avec guides locaux"
+                      aria-label={`Valeur ${i + 1}`}
+                      onChange={(e) => set("facts", f.facts.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
+                    />
+                    <MoveButtons index={i} count={f.facts.length} label={`la ligne ${i + 1}`} onMove={(a, b) => set("facts", move(f.facts, a, b))} />
+                    <RemoveButton label={`Supprimer la ligne ${i + 1}`} onClick={() => set("facts", f.facts.filter((_, j) => j !== i))} />
+                  </div>
+                ))}
+                <Button type="button" variant="outline" size="sm" onClick={() => set("facts", [...f.facts, { label: "", value: "" }])}>
+                  <Plus /> Ajouter une ligne
                 </Button>
               </div>
+            </Field>
+
+            <Field label="Avertissement" htmlFor="notice" optional hint="Affiché dans un encadré sous la description. Laissez vide pour ne rien afficher.">
+              <Textarea id="notice" rows={2} value={f.notice} onChange={(e) => set("notice", e.target.value)} />
+            </Field>
+          </Panel>
+
+          <Panel id="prix" title="Prix et dates" description="Laissez vide pour afficher « Prix sur demande » ou « Dates sur demande ».">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Prix en euros" htmlFor="price_eur" hint="Montré aux visiteurs hors d’Algérie.">
+                <div className="relative">
+                  <Input id="price_eur" type="number" min="0" step="1" inputMode="numeric" placeholder="Sur demande" className="pr-10" value={f.price_eur} onChange={(e) => set("price_eur", e.target.value)} />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">€</span>
+                </div>
+              </Field>
+              <Field label="Prix en dinars" htmlFor="price_dzd" hint="Montré aux visiteurs en Algérie.">
+                <div className="relative">
+                  <Input id="price_dzd" type="number" min="0" step="1" inputMode="numeric" placeholder="Sur demande" className="pr-12" value={f.price_dzd} onChange={(e) => set("price_dzd", e.target.value)} />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">DZD</span>
+                </div>
+              </Field>
+              <Field label="Date de départ" htmlFor="start_date">
+                <Input id="start_date" type="date" value={f.start_date} onChange={(e) => set("start_date", e.target.value)} />
+              </Field>
+              <Field label="Date de retour" htmlFor="end_date">
+                <Input id="end_date" type="date" min={f.start_date || undefined} value={f.end_date} onChange={(e) => set("end_date", e.target.value)} />
+              </Field>
             </div>
-            <div className="grid gap-4 md:grid-cols-[1fr_16rem]">
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor={`day-${i}-title`}>Titre</Label>
-                  <Input id={`day-${i}-title`} value={d.title} onChange={(e) => setDay(i, { title: e.target.value })} />
+          </Panel>
+
+          <Panel id="photos" title="Photos">
+            <div className="grid gap-6 md:grid-cols-[1fr_1.4fr]">
+              <Field label="Photo principale" hint="En grand en haut de la page du voyage, et sur sa carte dans « Nos voyages ».">
+                <ImageField value={f.cover_image} onChange={(v) => set("cover_image", v)} label="photo principale" />
+              </Field>
+              <Field label="Galerie" hint="Le bloc « En images » de la page. L’ordre ici est l’ordre sur le site.">
+                <ImageList urls={f.gallery_urls} onChange={(v) => set("gallery_urls", v)} label="galerie" />
+              </Field>
+            </div>
+          </Panel>
+
+          <Panel
+            id="jours"
+            title="Jour par jour"
+            description={`${f.itinerary.length} jour${f.itinerary.length > 1 ? "s" : ""}. Cliquez sur un jour pour le modifier.`}
+            bodyClassName="space-y-2"
+          >
+            {f.itinerary.map((d, i) => {
+              const open = openDay === i;
+              return (
+                <div key={i} className={cn("rounded-lg border", open && "border-stone-300 shadow-sm")}>
+                  <div className="flex items-center gap-2 p-2 pl-3">
+                    <button
+                      type="button"
+                      onClick={() => setOpenDay(open ? null : i)}
+                      aria-expanded={open}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary text-xs font-semibold">
+                        {d.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={d.image} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          `J${i + 1}`
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-xs text-muted-foreground">Jour {i + 1}</span>
+                        <span className="block truncate text-sm font-medium">{d.title || "Sans titre"}</span>
+                      </span>
+                      <ChevronDown className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+                    </button>
+                    <MoveButtons
+                      index={i}
+                      count={f.itinerary.length}
+                      label={`le jour ${i + 1}`}
+                      onMove={(a, b) => {
+                        set("itinerary", move(f.itinerary, a, b));
+                        if (openDay === a) setOpenDay(b);
+                      }}
+                    />
+                    <RemoveButton
+                      label={`Supprimer le jour ${i + 1}`}
+                      onClick={async () => {
+                        const ok =
+                          !d.title && !d.description
+                            ? true
+                            : await confirm({
+                                title: `Supprimer le jour ${i + 1} ?`,
+                                description: "Les jours suivants seront renumérotés.",
+                                confirmLabel: "Supprimer le jour",
+                                danger: true,
+                              });
+                        if (!ok) return;
+                        set("itinerary", f.itinerary.filter((_, j) => j !== i));
+                        setOpenDay(null);
+                      }}
+                    />
+                  </div>
+                  {open ? (
+                    <div className="grid gap-5 border-t p-4 md:grid-cols-[1fr_15rem]">
+                      <div className="space-y-4">
+                        <Field label="Titre du jour" htmlFor={`day-${i}-title`}>
+                          <Input id={`day-${i}-title`} value={d.title} placeholder="Arrivée à Djanet" onChange={(e) => setDay(i, { title: e.target.value })} autoFocus={!d.title} />
+                        </Field>
+                        <Field label="Au programme" htmlFor={`day-${i}-desc`} hint="Une ligne = une étape.">
+                          <Textarea id={`day-${i}-desc`} rows={5} value={d.description} onChange={(e) => setDay(i, { description: e.target.value })} />
+                        </Field>
+                        <Field label={<span className="inline-flex items-center gap-1.5"><Moon className="size-3.5" /> La nuit</span>} htmlFor={`day-${i}-night`} optional>
+                          <Input id={`day-${i}-night`} value={d.night} placeholder="Dîner et bivouac sous les étoiles" onChange={(e) => setDay(i, { night: e.target.value })} />
+                        </Field>
+                      </div>
+                      <Field label="Photo du jour" hint="Sans photo, la photo principale est utilisée.">
+                        <ImageField value={d.image} onChange={(v) => setDay(i, { image: v })} label={`photo du jour ${i + 1}`} previewClassName="aspect-[4/3] w-full" />
+                      </Field>
+                    </div>
+                  ) : null}
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`day-${i}-desc`}>Étapes</Label>
-                  <Textarea id={`day-${i}-desc`} rows={4} value={d.description} onChange={(e) => setDay(i, { description: e.target.value })} />
-                  <Hint>Une ligne = une étape</Hint>
+              );
+            })}
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full border-dashed"
+              onClick={() => {
+                set("itinerary", [...f.itinerary, { title: "", description: "", night: "", image: "" }]);
+                setOpenDay(f.itinerary.length);
+              }}
+            >
+              <Plus /> Ajouter le jour {f.itinerary.length + 1}
+            </Button>
+          </Panel>
+
+          <Panel id="inclus" title="Inclus et sac">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Field label="Tout est compris" hint="Ce que le prix comprend.">
+                <StringList items={f.included} onChange={(v) => set("included", v)} addLabel="Ajouter" itemLabel="élément inclus" placeholder="Vol Alger, Djanet" />
+              </Field>
+              <Field label="Dans votre sac" hint="Ce que le voyageur doit apporter.">
+                <StringList items={f.packing} onChange={(v) => set("packing", v)} addLabel="Ajouter" itemLabel="élément du sac" placeholder="Lampe frontale" />
+              </Field>
+            </div>
+          </Panel>
+
+          <Panel id="questions" title="Questions" description="Le bloc « Bon à savoir » de la page du voyage." bodyClassName="space-y-3">
+            {f.faq.length === 0 ? <Hint>Aucune question. Le bloc ne s’affiche pas.</Hint> : null}
+            {f.faq.map((q, i) => (
+              <div key={i} className="space-y-2 rounded-lg border p-3">
+                <div className="flex items-center gap-1">
+                  <Input
+                    value={q.q}
+                    placeholder="Question"
+                    aria-label={`Question ${i + 1}`}
+                    className="font-medium"
+                    onChange={(e) => set("faq", f.faq.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))}
+                  />
+                  <MoveButtons index={i} count={f.faq.length} label={`la question ${i + 1}`} onMove={(a, b) => set("faq", move(f.faq, a, b))} />
+                  <RemoveButton label={`Supprimer la question ${i + 1}`} onClick={() => set("faq", f.faq.filter((_, j) => j !== i))} />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`day-${i}-night`}>Où dort-on ?</Label>
-                  <Input id={`day-${i}-night`} value={d.night} placeholder="Dîner et bivouac" onChange={(e) => setDay(i, { night: e.target.value })} />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label>Photo du jour</Label>
-                <ImageField
-                  value={d.image}
-                  onChange={(v) => setDay(i, { image: v })}
-                  label={`photo du jour ${i + 1}`}
-                  emptyText="La couverture sera utilisée"
-                  previewClassName="h-36 w-full"
+                <Textarea
+                  rows={2}
+                  value={q.a}
+                  placeholder="Réponse"
+                  aria-label={`Réponse ${i + 1}`}
+                  onChange={(e) => set("faq", f.faq.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))}
                 />
               </div>
+            ))}
+            <Button type="button" variant="outline" size="sm" onClick={() => set("faq", [...f.faq, { q: "", a: "" }])}>
+              <Plus /> Ajouter une question
+            </Button>
+          </Panel>
+
+          <Panel id="carte" title="Position sur la carte" description="Le point du voyage sur la carte de l’accueil. Sans position, le voyage n’y apparaît pas.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Latitude" htmlFor="latitude">
+                <Input
+                  id="latitude"
+                  inputMode="decimal"
+                  value={f.latitude}
+                  placeholder="24.2929"
+                  onChange={(e) => {
+                    // Google Maps copies "24.2929, 10.9334": fill both fields at once.
+                    const pair = e.target.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+                    if (pair) setF((prev) => ({ ...prev, latitude: pair[1], longitude: pair[2] }));
+                    else set("latitude", e.target.value);
+                  }}
+                />
+              </Field>
+              <Field label="Longitude" htmlFor="longitude">
+                <Input id="longitude" inputMode="decimal" value={f.longitude} placeholder="10.9334" onChange={(e) => set("longitude", e.target.value)} />
+              </Field>
             </div>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => set("itinerary", [...f.itinerary, { title: "", description: "", night: "", image: "" }])}
-        >
-          <Plus size={16} className="mr-1" /> Ajouter un jour
-        </Button>
-      </Part>
-
-      <Part title="Inclus et sac">
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label>Tout est compris</Label>
-            <StringList items={f.included} onChange={(v) => set("included", v)} addLabel="Ajouter" itemLabel="élément inclus" />
-          </div>
-          <div className="space-y-2">
-            <Label>Dans votre sac</Label>
-            <StringList items={f.packing} onChange={(v) => set("packing", v)} addLabel="Ajouter" itemLabel="élément du sac" />
-          </div>
-        </div>
-      </Part>
-
-      <Part title="Questions" hint="Le bloc « Bon à savoir » de la page du voyage.">
-        {f.faq.map((q, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-border/70 p-3">
-            <div className="flex gap-1">
-              <Input
-                value={q.q}
-                placeholder="Question"
-                aria-label={`Question ${i + 1}`}
-                onChange={(e) => set("faq", f.faq.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))}
-              />
-              <MoveButtons index={i} count={f.faq.length} label={`la question ${i + 1}`} onMove={(a, b) => set("faq", move(f.faq, a, b))} />
-              <Button type="button" variant="ghost" size="icon" aria-label={`Supprimer la question ${i + 1}`} onClick={() => set("faq", f.faq.filter((_, j) => j !== i))}>
-                <Trash2 size={16} />
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Hint>Clic droit sur Google Maps pour copier la position, puis collez-la dans Latitude : les deux champs se remplissent.</Hint>
+              {mapsUrl ? (
+                <Button type="button" variant="ghost" size="sm" asChild>
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
+                    <MapPin /> Vérifier sur Google Maps
+                  </a>
+                </Button>
+              ) : null}
             </div>
-            <Textarea
-              rows={2}
-              value={q.a}
-              placeholder="Réponse"
-              aria-label={`Réponse ${i + 1}`}
-              onChange={(e) => set("faq", f.faq.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))}
-            />
-          </div>
-        ))}
-        <Button type="button" variant="outline" onClick={() => set("faq", [...f.faq, { q: "", a: "" }])}>
-          <Plus size={16} className="mr-1" /> Ajouter une question
-        </Button>
-      </Part>
+          </Panel>
 
-      <Part title="Carte" hint="Position du point sur la carte de l’accueil. Optionnel : sans position, le voyage n’apparaît pas sur la carte.">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="latitude">Latitude</Label>
-            <Input
-              id="latitude"
-              inputMode="decimal"
-              value={f.latitude}
-              placeholder="24.2929"
-              onChange={(e) => {
-                // Google Maps copies "24.2929, 10.9334": fill both fields at once.
-                const pair = e.target.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
-                if (pair) setF((prev) => ({ ...prev, latitude: pair[1], longitude: pair[2] }));
-                else set("latitude", e.target.value);
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="longitude">Longitude</Label>
-            <Input id="longitude" inputMode="decimal" value={f.longitude} placeholder="10.9334" onChange={(e) => set("longitude", e.target.value)} />
-          </div>
-        </div>
-        <Hint>Clic droit sur Google Maps pour copier la position</Hint>
-      </Part>
-
-      <div className="sticky bottom-0 flex justify-end gap-3 border-t border-border/70 bg-background/95 py-3">
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Annuler
-        </Button>
-        <Button type="submit" disabled={loading}>
-          {loading ? "Enregistrement..." : program ? "Mettre à jour" : "Créer"}
-        </Button>
+          <SaveBar
+            form={FORM_ID}
+            dirty={dirty}
+            saving={saving}
+            isNew={!program}
+            saveLabel={program ? "Enregistrer" : "Créer le voyage"}
+            onDiscard={() => setF(baseline)}
+          />
+        </form>
       </div>
-    </form>
+      {dialog}
+    </>
   );
 }

@@ -2,154 +2,190 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
+  ExternalLink,
+  Images,
+  Inbox,
   LayoutDashboard,
-  Map,
-  Layers,
-  CalendarCheck,
-  Image as ImageIcon,
-  Settings,
   LogOut,
+  Map,
   Menu,
+  PanelsTopLeft,
+  Settings,
   X,
+  type LucideIcon,
 } from "lucide-react";
-import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/admin/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
-  { href: "/admin/programs", label: "Programmes", icon: Map },
-  { href: "/admin/sections", label: "Sections", icon: Layers },
-  { href: "/admin/bookings", label: "Réservations", icon: CalendarCheck },
-  { href: "/admin/media", label: "Médias", icon: ImageIcon },
-  { href: "/admin/settings", label: "Paramètres", icon: Settings },
+type NavItem = { href: string; label: string; icon: LucideIcon; hint: string };
+
+const NAV: NavItem[] = [
+  { href: "/admin/dashboard", label: "Tableau de bord", icon: LayoutDashboard, hint: "Vue d’ensemble" },
+  { href: "/admin/bookings", label: "Réservations", icon: Inbox, hint: "Demandes reçues" },
+  { href: "/admin/programs", label: "Voyages", icon: Map, hint: "Pages des voyages" },
+  { href: "/admin/sections", label: "Page d’accueil", icon: PanelsTopLeft, hint: "Bandeau et sections" },
+  { href: "/admin/media", label: "Photos et fichiers", icon: Images, hint: "Médiathèque" },
+  { href: "/admin/settings", label: "Paramètres", icon: Settings, hint: "Contact, logo, musique" },
 ];
 
-export function AdminSidebar() {
+function Brand() {
+  return (
+    <Link href="/admin/dashboard" className="flex items-center gap-2.5">
+      <span className="flex size-8 items-center justify-center rounded-lg bg-stone-900 text-[0.8rem] font-semibold text-amber-200">
+        GT
+      </span>
+      <span className="leading-tight">
+        <span className="block text-sm font-semibold">Gnaoua Tours</span>
+        <span className="block text-xs text-muted-foreground">Administration</span>
+      </span>
+    </Link>
+  );
+}
+
+function Nav({ newBookings, onNavigate }: { newBookings: number; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  return (
+    <nav aria-label="Administration" className="space-y-0.5">
+      {NAV.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || pathname.startsWith(`${href}/`);
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "group flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+              active ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+            )}
+          >
+            <Icon className={cn("size-[18px]", active ? "text-brand" : "text-muted-foreground group-hover:text-foreground")} />
+            <span className="flex-1">{label}</span>
+            {href === "/admin/bookings" && newBookings > 0 ? (
+              <span
+                className="min-w-5 rounded-full bg-blue-600 px-1.5 text-center text-[0.7rem] font-semibold leading-5 text-white"
+                aria-label={`${newBookings} nouvelle${newBookings > 1 ? "s" : ""}`}
+              >
+                {newBookings}
+              </span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [mobileOpen]);
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const width = collapsed ? "5rem" : "18rem";
-    document.documentElement.style.setProperty("--admin-sidebar-width", width);
-  }, [collapsed]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth >= 768) {
-        setMobileOpen(false);
-      }
-    };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  async function handleLogout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+function Footer({ email }: { email: string | null }) {
+  async function logout() {
+    await createClient().auth.signOut();
     window.location.href = "/admin/login";
   }
+  return (
+    <div className="space-y-1 border-t pt-3">
+      <a
+        href="/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground"
+      >
+        <ExternalLink className="size-[18px]" /> Voir le site
+      </a>
+      <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase text-muted-foreground">
+          {(email ?? "?").slice(0, 1)}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={email ?? undefined}>
+          {email ?? "Connecté"}
+        </span>
+        <button
+          type="button"
+          onClick={logout}
+          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          aria-label="Se déconnecter"
+          title="Se déconnecter"
+        >
+          <LogOut className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
-  const widthClass = collapsed ? "md:w-20" : "md:w-72";
-  const mobileTranslate = mobileOpen ? "translate-x-0" : "-translate-x-full";
+export function AdminShell({
+  children,
+  email,
+  newBookings,
+}: {
+  children: React.ReactNode;
+  email: string | null;
+  newBookings: number;
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   return (
-    <>
-      <div className="fixed left-0 right-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border/70 bg-background/90 px-4 backdrop-blur md:hidden">
-        <Link href="/admin/dashboard" className="font-heading text-base font-bold text-primary">
-          Gnaoua Admin
-        </Link>
+    <div className="min-h-screen">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r bg-sidebar px-3 py-4 lg:flex">
+        <div className="mb-6 px-1.5">
+          <Brand />
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          <Nav newBookings={newBookings} />
+        </div>
+        <Footer email={email} />
+      </aside>
+
+      {/* Mobile top bar */}
+      <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b bg-card/95 px-4 backdrop-blur lg:hidden">
+        <Brand />
         <button
-          onClick={() => setMobileOpen(true)}
-          className="rounded-md p-2 hover:bg-muted"
+          type="button"
+          onClick={() => setOpen(true)}
+          className="relative rounded-md p-2 text-foreground hover:bg-secondary"
           aria-label="Ouvrir le menu"
+          aria-expanded={open}
+          aria-controls="admin-menu"
         >
-          <Menu size={20} />
+          <Menu className="size-5" />
+          {newBookings > 0 ? <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-blue-600" /> : null}
         </button>
       </div>
 
-      {mobileOpen && (
-        <button
-          type="button"
-          className="fixed inset-0 z-40 bg-black/50 md:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Fermer le menu"
-        />
-      )}
-
-      <aside
-        className={`glass-panel fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border/70 transition-transform duration-300 md:translate-x-0 ${widthClass} ${mobileTranslate}`}
-      >
-        {/* Header */}
-        <div className="flex h-16 items-center justify-between border-b border-border/70 px-4">
-          <Link
-            href="/admin/dashboard"
-            className={`font-heading text-lg font-bold text-primary ${collapsed ? "md:hidden" : ""}`}
-          >
-            Gnaoua Admin
-          </Link>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md p-2 hover:bg-muted md:hidden"
-              aria-label="Fermer la barre latérale"
-            >
-              <X size={18} />
-            </button>
-            <button
-              onClick={() => setCollapsed(!collapsed)}
-              className="hidden rounded-md p-2 hover:bg-muted md:inline-flex"
-              aria-label={collapsed ? "Développer la barre latérale" : "Réduire la barre latérale"}
-            >
-              <Menu size={18} />
-            </button>
+      {/* Mobile drawer */}
+      {open ? (
+        <div className="fixed inset-0 z-50 lg:hidden" id="admin-menu" role="dialog" aria-modal="true" aria-label="Menu">
+          <button type="button" className="absolute inset-0 bg-stone-900/40" aria-label="Fermer le menu" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-sidebar px-3 py-4 shadow-xl">
+            <div className="mb-6 flex items-center justify-between px-1.5">
+              <Brand />
+              <button type="button" onClick={() => setOpen(false)} className="rounded-md p-2 hover:bg-secondary" aria-label="Fermer le menu">
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              <Nav newBookings={newBookings} onNavigate={() => setOpen(false)} />
+            </div>
+            <Footer email={email} />
           </div>
         </div>
+      ) : null}
 
-        {/* Nav */}
-        <nav className="flex-1 space-y-2 overflow-y-auto p-3">
-          {navItems.map(({ href, label, icon: Icon }) => {
-            const isActive = pathname === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-[0_8px_24px_rgba(215,167,93,0.28)]"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
-                title={collapsed ? label : undefined}
-              >
-                <Icon size={18} />
-                <span className={collapsed ? "md:hidden" : ""}>{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Logout */}
-        <div className="border-t border-border/70 p-3">
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-          >
-            <LogOut size={18} />
-            <span className={collapsed ? "md:hidden" : ""}>Déconnexion</span>
-          </button>
-        </div>
-      </aside>
-    </>
+      <main className="lg:pl-60">
+        <div className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">{children}</div>
+      </main>
+    </div>
   );
 }

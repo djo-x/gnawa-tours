@@ -1,16 +1,8 @@
-// Admin-only fonts. Imported by the admin layout only.
-import { Bodoni_Moda, Space_Grotesk } from "next/font/google";
+// Admin-only font. Imported by the admin layout only, so the public site never downloads it.
+import { Inter } from "next/font/google";
 
-export const bodoni = Bodoni_Moda({
+export const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-bodoni",
+  variable: "--font-admin",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
-});
-
-export const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-space",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
 });

@@ -1,13 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ClipboardPaste, Image as ImageIcon, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardPaste, ImagePlus, Images, Link2, Loader2, Plus, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaLibraryDialog } from "@/components/admin/media-library-dialog";
 import { useMediaLibrary } from "@/hooks/use-media-library";
+import { cn } from "@/lib/utils";
+
+export { Hint } from "@/components/admin/kit";
 
 export function move<T>(list: T[], from: number, to: number): T[] {
   if (to < 0 || to >= list.length) return list;
@@ -32,12 +35,12 @@ export async function uploadImage(file: File): Promise<string | null> {
     const res = await fetch("/api/upload", { method: "POST", body });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.url) {
-      toast.error(json.error || "Échec de l’envoi");
+      toast.error(json.error || "La photo n’a pas pu être envoyée.");
       return null;
     }
     return json.url as string;
   } catch {
-    toast.error("Échec de l’envoi");
+    toast.error("La photo n’a pas pu être envoyée. Vérifiez la connexion.");
     return null;
   }
 }
@@ -58,101 +61,153 @@ export function MoveButtons({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         disabled={index === 0}
         onClick={() => onMove(index, index - 1)}
         aria-label={`Monter ${label}`}
         title="Monter"
       >
-        <ArrowUp size={16} />
+        <ArrowUp />
       </Button>
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         disabled={index === count - 1}
         onClick={() => onMove(index, index + 1)}
         aria-label={`Descendre ${label}`}
         title="Descendre"
       >
-        <ArrowDown size={16} />
+        <ArrowDown />
       </Button>
     </>
   );
 }
 
-/** One image: preview, URL, choose from the library, upload, remove. */
+export function RemoveButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      onClick={onClick}
+      aria-label={label}
+      title="Supprimer"
+      className="text-muted-foreground hover:bg-red-50 hover:text-red-700"
+    >
+      <X />
+    </Button>
+  );
+}
+
+/** One photo: preview, then choose from the library, upload from the computer, or paste a link. */
 export function ImageField({
   value,
   onChange,
   label,
   emptyText = "Aucune photo",
-  previewClassName = "h-32 w-full",
+  previewClassName = "aspect-[16/9] w-full",
+  fit = "cover",
 }: {
   value: string;
   onChange: (url: string) => void;
   label: string;
   emptyText?: string;
   previewClassName?: string;
+  fit?: "cover" | "contain";
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { media, loading, refresh } = useMediaLibrary();
 
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    const url = await uploadImage(file);
+    setUploading(false);
+    if (fileRef.current) fileRef.current.value = "";
+    if (url) {
+      onChange(url);
+      toast.success("Photo ajoutée");
+    }
+  }
+
   return (
     <div className="space-y-2">
-      {value ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={value} alt={`Aperçu : ${label}`} className={`${previewClassName} rounded-xl object-cover`} />
-      ) : (
-        <div className={`${previewClassName} flex items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 text-sm text-muted-foreground`}>
-          <ImageIcon size={16} /> {emptyText}
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="URL de la photo"
-          aria-label={`URL : ${label}`}
-          className="min-w-[12rem] flex-1"
-        />
+      <div
+        className={cn(
+          "group relative overflow-hidden rounded-lg border bg-secondary/50",
+          previewClassName,
+          !value && "border-dashed"
+        )}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void upload(e.dataTransfer.files?.[0]);
+        }}
+      >
+        {value ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={value}
+            alt={`Aperçu : ${label}`}
+            className={cn("h-full w-full", fit === "contain" ? "object-contain p-3" : "object-cover")}
+          />
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-3 text-center text-sm text-muted-foreground">
+            <ImagePlus className="size-5" />
+            <span>{emptyText}</span>
+            <span className="text-xs">Glissez une photo ici</span>
+          </div>
+        )}
+        {uploading ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-white/70">
+            <Loader2 className="size-5 animate-spin" />
+          </div>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
         <Button
           type="button"
           variant="outline"
+          size="sm"
           onClick={async () => {
-            await refresh();
             setPickerOpen(true);
+            await refresh();
           }}
         >
-          Choisir
+          <Images /> Médiathèque
         </Button>
         <input
           ref={fileRef}
           type="file"
           accept="image/*"
           className="hidden"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            setUploading(true);
-            const url = await uploadImage(file);
-            setUploading(false);
-            if (fileRef.current) fileRef.current.value = "";
-            if (url) onChange(url);
-          }}
+          onChange={(e) => void upload(e.target.files?.[0])}
         />
-        <Button type="button" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()}>
-          <Upload size={16} className="mr-1" />
-          {uploading ? "Envoi..." : "Envoyer"}
+        <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+          <Upload /> Importer
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setLinkOpen((o) => !o)} aria-expanded={linkOpen}>
+          <Link2 /> Lien
         </Button>
         {value ? (
-          <Button type="button" variant="ghost" onClick={() => onChange("")}>
+          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:text-red-700" onClick={() => onChange("")}>
             Retirer
           </Button>
         ) : null}
       </div>
+      {linkOpen ? (
+        <Input
+          value={value}
+          onChange={(e) => onChange(e.target.value.trim())}
+          placeholder="https://…"
+          aria-label={`Lien de la photo : ${label}`}
+          autoFocus
+        />
+      ) : null}
       <MediaLibraryDialog
         open={pickerOpen}
         onOpenChange={setPickerOpen}
@@ -181,56 +236,75 @@ export function StringList({
   placeholder?: string;
 }) {
   const [paste, setPaste] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const add = () => {
+    onChange([...items, ""]);
+    // Focus the new line so typing can start straight away.
+    requestAnimationFrame(() => {
+      const inputs = listRef.current?.querySelectorAll("input");
+      inputs?.[inputs.length - 1]?.focus();
+    });
+  };
+
   return (
     <div className="space-y-2">
-      {items.map((item, i) => (
-        <div key={i} className="flex gap-1">
-          <Input
-            value={item}
-            placeholder={placeholder}
-            aria-label={`${itemLabel} ${i + 1}`}
-            onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
-          />
-          <MoveButtons index={i} count={items.length} label={`${itemLabel} ${i + 1}`} onMove={(a, b) => onChange(move(items, a, b))} />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Supprimer ${itemLabel} ${i + 1}`}
-            onClick={() => onChange(items.filter((_, j) => j !== i))}
-          >
-            <Trash2 size={16} />
-          </Button>
+      {items.length ? (
+        <div ref={listRef} className="space-y-1.5">
+          {items.map((item, i) => (
+            <div key={i} className="flex items-center gap-1">
+              <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+              <Input
+                value={item}
+                placeholder={placeholder}
+                aria-label={`${itemLabel} ${i + 1}`}
+                onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (i === items.length - 1) add();
+                  }
+                }}
+              />
+              <MoveButtons index={i} count={items.length} label={`${itemLabel} ${i + 1}`} onMove={(a, b) => onChange(move(items, a, b))} />
+              <RemoveButton onClick={() => onChange(items.filter((_, j) => j !== i))} label={`Supprimer ${itemLabel} ${i + 1}`} />
+            </div>
+          ))}
         </div>
-      ))}
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={() => onChange([...items, ""])}>
-          <Plus size={16} className="mr-1" /> {addLabel}
+      ) : (
+        <div ref={listRef} />
+      )}
+      <div className="flex flex-wrap gap-1.5">
+        <Button type="button" variant="outline" size="sm" onClick={add}>
+          <Plus /> {addLabel}
         </Button>
-        <Button type="button" variant="outline" onClick={() => setPaste(paste === null ? "" : null)}>
-          <ClipboardPaste size={16} className="mr-1" /> Coller plusieurs lignes
+        <Button type="button" variant="ghost" size="sm" onClick={() => setPaste(paste === null ? "" : null)} aria-expanded={paste !== null}>
+          <ClipboardPaste /> Coller plusieurs lignes
         </Button>
       </div>
       {paste !== null ? (
-        <div className="space-y-2 rounded-xl border border-border/70 p-3">
+        <div className="space-y-2 rounded-lg border bg-secondary/40 p-3">
           <Textarea
             rows={5}
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
-            placeholder="Une ligne = un élément"
+            placeholder={"Collez une liste ici, une ligne = un élément.\nLes tirets et numéros sont retirés."}
             aria-label={`Coller plusieurs ${itemLabel}s`}
+            autoFocus
           />
           <div className="flex gap-2">
             <Button
               type="button"
+              size="sm"
+              disabled={!pastedLines(paste).length}
               onClick={() => {
                 onChange([...items.filter((x) => x.trim()), ...pastedLines(paste)]);
                 setPaste(null);
               }}
             >
-              Ajouter ces lignes
+              Ajouter {pastedLines(paste).length || ""} ligne{pastedLines(paste).length > 1 ? "s" : ""}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setPaste(null)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setPaste(null)}>
               Annuler
             </Button>
           </div>
@@ -240,82 +314,123 @@ export function StringList({
   );
 }
 
-/** Ordered photos: reorder, remove, add from the library or by URL. */
+/** Ordered photos: reorder, remove, add from the library or the computer. */
 export function ImageList({
   urls,
   onChange,
   label,
+  captions,
+  onCaptionsChange,
 }: {
   urls: string[];
   onChange: (urls: string[]) => void;
   label: string;
+  /** With captions, each photo gets a text field and captions move with their photo. */
+  captions?: string[];
+  onCaptionsChange?: (captions: string[]) => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const [input, setInput] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const { media, loading, refresh } = useMediaLibrary();
+  const withCaptions = Boolean(captions && onCaptionsChange);
+
+  const update = (nextUrls: string[], nextCaptions?: string[]) => {
+    onChange(nextUrls);
+    if (withCaptions) onCaptionsChange!(nextCaptions ?? captions!);
+  };
+  const cap = (i: number) => captions?.[i] ?? "";
+
+  async function uploadMany(files: FileList | null) {
+    if (!files?.length) return;
+    setUploading(true);
+    const added: string[] = [];
+    for (const file of Array.from(files)) {
+      const url = await uploadImage(file);
+      if (url) added.push(url);
+    }
+    setUploading(false);
+    if (fileRef.current) fileRef.current.value = "";
+    if (added.length) {
+      update([...urls, ...added], withCaptions ? [...urls.map((_, i) => cap(i)), ...added.map(() => "")] : undefined);
+      toast.success(added.length > 1 ? `${added.length} photos ajoutées` : "Photo ajoutée");
+    }
+  }
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <Input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Collez l’URL de la photo"
-          aria-label={`URL d’une photo : ${label}`}
-          className="min-w-[12rem] flex-1"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            if (!input.trim()) return;
-            onChange([...urls, input.trim()]);
-            setInput("");
-          }}
-        >
-          Ajouter l’URL
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={async () => {
-            await refresh();
-            setSelected([]);
-            setPickerOpen(true);
-          }}
-        >
-          Ajouter depuis la bibliothèque
-        </Button>
-      </div>
       {urls.length === 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/70 p-6 text-sm text-muted-foreground">
-          <ImageIcon size={18} /> Aucune photo pour le moment.
+        <div
+          className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-secondary/40 px-4 py-8 text-center text-sm text-muted-foreground"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            void uploadMany(e.dataTransfer.files);
+          }}
+        >
+          <Images className="size-5" />
+          Aucune photo. Glissez des photos ici ou utilisez les boutons.
         </div>
       ) : (
-        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ol className={cn("grid gap-3", withCaptions ? "sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
           {urls.map((url, i) => (
-            <li key={`${url}-${i}`} className="overflow-hidden rounded-xl border border-border/70">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={`${label} ${i + 1}`} className="aspect-square w-full object-cover" />
-              <div className="flex items-center justify-between px-1">
-                <span className="px-1 text-xs text-muted-foreground">{i + 1}</span>
-                <div className="flex">
-                  <MoveButtons index={i} count={urls.length} label={`la photo ${i + 1}`} onMove={(a, b) => onChange(move(urls, a, b))} />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Retirer la photo ${i + 1}`}
-                    onClick={() => onChange(urls.filter((_, j) => j !== i))}
-                  >
-                    <Trash2 size={16} />
-                  </Button>
+            <li key={`${url}-${i}`} className="overflow-hidden rounded-lg border bg-card">
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt={cap(i) || `${label} ${i + 1}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                <span className="absolute left-1.5 top-1.5 rounded bg-black/60 px-1.5 text-xs font-medium text-white tabular-nums">{i + 1}</span>
+              </div>
+              {withCaptions ? (
+                <div className="px-2 pt-2">
+                  <Input
+                    value={cap(i)}
+                    onChange={(e) => onCaptionsChange!(urls.map((_, j) => (j === i ? e.target.value : cap(j))))}
+                    placeholder="Légende"
+                    aria-label={`Légende de la photo ${i + 1}`}
+                    className="h-8 text-sm"
+                  />
                 </div>
+              ) : null}
+              <div className="flex items-center justify-end px-1 py-1">
+                <MoveButtons
+                  index={i}
+                  count={urls.length}
+                  label={`la photo ${i + 1}`}
+                  onMove={(a, b) => update(move(urls, a, b), withCaptions ? move(urls.map((_, j) => cap(j)), a, b) : undefined)}
+                />
+                <RemoveButton
+                  label={`Retirer la photo ${i + 1}`}
+                  onClick={() =>
+                    update(
+                      urls.filter((_, j) => j !== i),
+                      withCaptions ? urls.map((_, j) => cap(j)).filter((_, j) => j !== i) : undefined
+                    )
+                  }
+                />
               </div>
             </li>
           ))}
         </ol>
       )}
+      <div className="flex flex-wrap gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            setSelected([]);
+            setPickerOpen(true);
+            await refresh();
+          }}
+        >
+          <Images /> Ajouter depuis la médiathèque
+        </Button>
+        <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => void uploadMany(e.target.files)} />
+        <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+          {uploading ? <Loader2 className="animate-spin" /> : <Upload />} Importer
+        </Button>
+      </div>
       <MediaLibraryDialog
         open={pickerOpen}
         onOpenChange={setPickerOpen}
@@ -326,25 +441,12 @@ export function ImageList({
         selectedUrls={selected}
         onToggleSelect={(url) => setSelected((p) => (p.includes(url) ? p.filter((u) => u !== url) : [...p, url]))}
         onConfirm={() => {
-          onChange([...urls, ...selected.filter((u) => !urls.includes(u))]);
+          const fresh = selected.filter((u) => !urls.includes(u));
+          update([...urls, ...fresh], withCaptions ? [...urls.map((_, i) => cap(i)), ...fresh.map(() => "")] : undefined);
           setPickerOpen(false);
         }}
         title={`Ajouter des photos : ${label}`}
       />
     </div>
   );
-}
-
-export function Part({ title, children, hint }: { title: string; children: React.ReactNode; hint?: string }) {
-  return (
-    <fieldset className="space-y-4 rounded-2xl border border-border/70 p-4 sm:p-5">
-      <legend className="px-2 font-heading text-xl">{title}</legend>
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
-      {children}
-    </fieldset>
-  );
-}
-
-export function Hint({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
 }

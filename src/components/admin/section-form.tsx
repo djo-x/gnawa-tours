@@ -1,795 +1,534 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, ExternalLink, Plus, Star } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Plus, Trash2, Image as ImageIcon } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createSection, updateSection } from "@/app/admin/actions/sections";
-import { toast } from "sonner";
-import type { DynamicSection, LayoutType } from "@/types/section";
-import { MediaLibraryDialog } from "@/components/admin/media-library-dialog";
-import { useMediaLibrary } from "@/hooks/use-media-library";
-import { Hint, MoveButtons, move } from "@/components/admin/fields";
+import { Field, Hint, LiveBadge, PageHeader, Panel, SaveBar, Switch, useConfirm, useLeaveWarning } from "@/components/admin/kit";
+import { ImageField, ImageList, MoveButtons, RemoveButton, move } from "@/components/admin/fields";
+import { KIND_ICON } from "@/components/admin/sections-list";
+import { KINDS, SHOWS_SUBTITLE, USES_BACKGROUND, kindOf, layoutFor, type SectionKind } from "@/lib/section-kinds";
+import { slugify } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import type { DynamicSection } from "@/types/section";
 
-interface SectionFormProps {
-  section?: DynamicSection | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-export function SectionForm({ section, open, onOpenChange }: SectionFormProps) {
-  const formKey = `${section?.id ?? "new"}-${open ? "open" : "closed"}`;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="glass-panel max-h-[85vh] max-w-4xl overflow-y-auto border-gold/25">
-        <DialogHeader>
-          <DialogTitle>{section ? "Modifier la section" : "Nouvelle section"}</DialogTitle>
-        </DialogHeader>
-        <SectionFormFields
-          key={formKey}
-          section={section}
-          onOpenChange={onOpenChange}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// icon is no longer edited or shown, but a stored value is kept.
+// The icon of a card is no longer edited or shown, but a stored value is kept.
 type GridCard = { icon?: string; title: string; description: string };
-
 type FaqItem = { q: string; a: string };
+type Quote = { name: string; location: string; text: string; rating: number };
 
-type Quote = {
-  name: string;
-  location: string;
+interface State {
+  kind: SectionKind;
+  photoLeft: boolean;
+  title: string;
+  subtitle: string;
+  nav_title: string;
+  section_key: string;
+  is_visible: boolean;
+  background_image: string;
   text: string;
-  rating: number;
-};
+  image: string;
+  cards: GridCard[];
+  items: FaqItem[];
+  images: string[];
+  captions: string[];
+  quotes: Quote[];
+}
 
-type FullBleedSlide = { url: string; caption: string };
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
-function SectionFormFields({
-  section,
-  onOpenChange,
-}: {
-  section?: DynamicSection | null;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [loading, setLoading] = useState(false);
-  const content = (section?.content || {}) as Record<string, unknown>;
-  const [layoutType, setLayoutType] = useState<LayoutType>(
-    section?.layout_type || "centered"
-  );
-  const [backgroundImage, setBackgroundImage] = useState(
-    section?.background_image || ""
-  );
+function toState(section: DynamicSection | null, kind: SectionKind): State {
+  const c = (section?.content ?? {}) as Record<string, unknown>;
+  const images = list<unknown>(c.images).map(str);
+  const caps = list<unknown>(c.captions).map(str);
+  return {
+    kind,
+    photoLeft: section ? section.layout_type !== "text-left" : true,
+    title: section?.title ?? "",
+    subtitle: section?.subtitle ?? "",
+    nav_title: section?.nav_title ?? "",
+    section_key: section?.section_key ?? "",
+    is_visible: section?.is_visible ?? true,
+    background_image: section?.background_image ?? "",
+    text: str(c.text),
+    image: str(c.image),
+    cards: list<GridCard>(c.cards).map((x) => ({ ...(x?.icon ? { icon: x.icon } : {}), title: str(x?.title), description: str(x?.description) })),
+    items: list<FaqItem>(c.items).map((x) => ({ q: str(x?.q), a: str(x?.a) })),
+    images,
+    captions: images.map((_, i) => caps[i] ?? ""),
+    quotes: list<Quote>(c.quotes).map((q) => ({
+      name: str(q?.name),
+      location: str(q?.location),
+      text: str(q?.text),
+      rating: Number(q?.rating) || 5,
+    })),
+  };
+}
 
-  const [centeredText, setCenteredText] = useState(
-    typeof content.text === "string" ? content.text : ""
-  );
-  const [centeredImage, setCenteredImage] = useState(
-    typeof content.image === "string" ? content.image : ""
-  );
+function toContent(f: State, previous: Record<string, unknown>): Record<string, unknown> {
+  switch (f.kind) {
+    case "centered":
+    case "side":
+      return f.image.trim() ? { text: f.text, image: f.image.trim() } : { text: f.text };
+    case "map":
+      // An image saved by the old admin is kept, though the map design does not show it.
+      return typeof previous.image === "string" && previous.image ? { text: f.text, image: previous.image } : { text: f.text };
+    case "grid":
+      return {
+        cards: f.cards
+          .filter((c) => c.title.trim() || c.description.trim())
+          .map((c) => ({ ...(c.icon ? { icon: c.icon } : {}), title: c.title.trim(), description: c.description.trim() })),
+      };
+    case "faq":
+      return { items: f.items.map((q) => ({ q: q.q.trim(), a: q.a.trim() })).filter((q) => q.q) };
+    case "gallery": {
+      const keep = f.images.map((u, i) => [u.trim(), f.captions[i] ?? ""] as const).filter(([u]) => u);
+      return { text: f.text, images: keep.map(([u]) => u), captions: keep.map(([, c]) => c) };
+    }
+    case "reviews":
+      // Always saved, even empty: the site then hides the section.
+      return {
+        quotes: f.quotes
+          .filter((q) => q.text.trim())
+          .map((q) => ({ name: q.name.trim(), location: q.location.trim(), text: q.text.trim(), rating: q.rating || 5 })),
+      };
+  }
+}
 
-  const [gridCards, setGridCards] = useState<GridCard[]>(
-    Array.isArray(content.cards)
-      ? (content.cards as GridCard[])
-      : [{ title: "", description: "" }]
+function Stars({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <div className="flex items-center gap-0.5" role="radiogroup" aria-label={label}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={value === n}
+          aria-label={`${n} sur 5`}
+          onClick={() => onChange(n)}
+          className="rounded p-0.5 hover:bg-secondary"
+        >
+          <Star className={cn("size-4", n <= value ? "fill-amber-400 text-amber-400" : "text-stone-300")} />
+        </button>
+      ))}
+    </div>
   );
+}
 
-  const [faqItems, setFaqItems] = useState<FaqItem[]>(
-    Array.isArray(content.items)
-      ? (content.items as FaqItem[]).map((q) => ({ q: String(q?.q ?? ""), a: String(q?.a ?? "") }))
-      : []
+/** Step one of a new section: pick what it is. */
+function KindPicker({ onPick }: { onPick: (k: SectionKind) => void }) {
+  return (
+    <>
+      <PageHeader back={{ href: "/admin/sections", label: "Page d’accueil" }} title="Nouvelle section" description="Choisissez le type de section. Vous écrirez son contenu juste après." />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {(Object.keys(KINDS) as SectionKind[]).map((k) => {
+          const Icon = KIND_ICON[k];
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onPick(k)}
+              className="group flex flex-col items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-colors hover:border-stone-400"
+            >
+              <span className="flex size-9 items-center justify-center rounded-md bg-brand-soft text-brand">
+                <Icon className="size-4" />
+              </span>
+              <span>
+                <span className="block font-medium">{KINDS[k].label}</span>
+                <span className="mt-1 block text-sm text-muted-foreground">{KINDS[k].description}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
-  const [mapText, setMapText] = useState(typeof content.text === "string" ? content.text : "");
-  const [mapImage, setMapImage] = useState(typeof content.image === "string" ? content.image : "");
+}
 
-  const fullBleedImages = Array.isArray(content.images)
-    ? (content.images as string[])
-    : [];
-  const fullBleedCaptions = Array.isArray(content.captions)
-    ? (content.captions as string[])
-    : [];
-  const [fullBleedSlides, setFullBleedSlides] = useState<FullBleedSlide[]>(
-    fullBleedImages.length > 0
-      ? fullBleedImages.map((url, i) => ({
-          url,
-          caption: fullBleedCaptions[i] || "",
-        }))
-      : []
-  );
-  const [fullBleedText, setFullBleedText] = useState(
-    typeof content.text === "string" ? content.text : ""
-  );
-  const [fullBleedInput, setFullBleedInput] = useState("");
+const FORM_ID = "section-form";
 
-  const [textSideText, setTextSideText] = useState(
-    typeof content.text === "string" ? content.text : ""
-  );
-  const [textSideImage, setTextSideImage] = useState(
-    typeof content.image === "string" ? content.image : ""
-  );
+export function SectionEditor({ section }: { section: DynamicSection | null }) {
+  const [kind, setKind] = useState<SectionKind | null>(section ? kindOf(section) : null);
+  if (!kind) return <KindPicker onPick={setKind} />;
+  return <SectionForm section={section} kind={kind} />;
+}
 
-  const [quotes, setQuotes] = useState<Quote[]>(
-    Array.isArray(content.quotes)
-      ? (content.quotes as Quote[])
-      : []
-  );
-  const [useQuotes, setUseQuotes] = useState(quotes.length > 0);
+function SectionForm({ section, kind }: { section: DynamicSection | null; kind: SectionKind }) {
+  const router = useRouter();
+  const initial = useMemo(() => toState(section, kind), [section, kind]);
+  const [baseline, setBaseline] = useState(initial);
+  const [f, setF] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [navTouched, setNavTouched] = useState(Boolean(section));
+  const [keyTouched, setKeyTouched] = useState(Boolean(section));
+  const [advanced, setAdvanced] = useState(false);
+  const { confirm, dialog } = useConfirm();
+  const dirty = JSON.stringify(f) !== JSON.stringify(baseline);
+  useLeaveWarning(dirty);
 
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerMode, setPickerMode] = useState<"single" | "multi">("single");
-  const [pickerTarget, setPickerTarget] = useState<
-    "background" | "centered" | "text-side" | "slide" | "map"
-  >("background");
-  const [slideTargetIndex, setSlideTargetIndex] = useState<number | null>(null);
-  const [selectedMedia, setSelectedMedia] = useState<string[]>([]);
-  const { media, loading: mediaLoading, refresh } = useMediaLibrary();
+  const set = <K extends keyof State>(k: K, v: State[K]) => setF((p) => ({ ...p, [k]: v }));
+  const previous = (section?.content ?? {}) as Record<string, unknown>;
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function save(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
-
-    const formData = new FormData(e.currentTarget);
-    let parsedContent: Record<string, unknown> = {};
-
-    if (layoutType === "centered") {
-      parsedContent = { text: centeredText };
-      if (centeredImage) parsedContent.image = centeredImage;
-    }
-
-    if (layoutType === "grid") {
-      parsedContent = {
-        cards: gridCards
-          .filter((card) => card.title || card.description)
-          .map((card) => ({
-            ...(card.icon ? { icon: card.icon } : {}),
-            title: card.title,
-            description: card.description,
-          })),
-      };
-    }
-
-    if (layoutType === "faq") {
-      parsedContent = {
-        items: faqItems
-          .map((q) => ({ q: q.q.trim(), a: q.a.trim() }))
-          .filter((q) => q.q),
-      };
-    }
-
-    if (layoutType === "map") {
-      parsedContent = { text: mapText };
-      if (mapImage.trim()) parsedContent.image = mapImage.trim();
-    }
-
-    if (layoutType === "full-bleed") {
-      const slides = fullBleedSlides.filter((slide) => slide.url.trim());
-      parsedContent = {
-        text: fullBleedText,
-        images: slides.map((slide) => slide.url.trim()),
-        captions: slides.map((slide) => slide.caption || ""),
-      };
-    }
-
-    if (layoutType === "text-left" || layoutType === "text-right") {
-      // Reviews mode always saves the list, even empty: the site then hides the section.
-      if (useQuotes) {
-        parsedContent = {
-          quotes: quotes
-            .filter((quote) => quote.text.trim())
-            .map((quote) => ({
-              name: quote.name,
-              location: quote.location,
-              text: quote.text,
-              rating: quote.rating || 5,
-            })),
-        };
-      } else {
-        parsedContent = {
-          text: textSideText,
-          image: textSideImage || undefined,
-        };
-      }
-    }
-
+    const title = f.title.trim();
     const data = {
-      section_key: formData.get("section_key") as string,
-      title: formData.get("title") as string,
-      nav_title:
-        (formData.get("nav_title") as string) ||
-        (formData.get("title") as string),
-      subtitle: formData.get("subtitle") as string,
-      content: parsedContent,
-      layout_type: layoutType,
-      background_image: backgroundImage,
-      is_visible: formData.get("is_visible") === "on",
-      display_order: parseInt(formData.get("display_order") as string) || 0,
+      section_key: slugify(f.section_key || title) || `section-${Date.now()}`,
+      title,
+      nav_title: f.nav_title.trim() || title,
+      subtitle: f.subtitle.trim(),
+      content: toContent(f, previous),
+      layout_type: layoutFor(f.kind, f.photoLeft),
+      background_image: f.background_image.trim(),
+      is_visible: f.is_visible,
+      display_order: section?.display_order ?? 0,
     };
-
-    const result = section
-      ? await updateSection(section.id, data)
-      : await createSection(data);
-
-    if (result.error) {
-      toast.error(result.error);
-    } else {
-      toast.success(section ? "Section mise à jour" : "Section créée");
-      onOpenChange(false);
+    setSaving(true);
+    let res: { error?: string; id?: string };
+    try {
+      res = section ? await updateSection(section.id, data) : await createSection(data);
+    } catch {
+      res = { error: "Vérifiez que le titre est rempli." };
     }
-
-    setLoading(false);
+    setSaving(false);
+    if (res.error) {
+      toast.error("La section n’a pas été enregistrée.", { description: res.error });
+      return;
+    }
+    setBaseline(f);
+    if (!section && res.id) {
+      toast.success("Section créée");
+      router.replace(`/admin/sections/${res.id}`);
+      return;
+    }
+    toast.success("Modifications enregistrées", { description: f.is_visible ? "La page d’accueil est à jour." : undefined });
+    router.refresh();
   }
 
-  function openSinglePicker(target: "background" | "centered" | "text-side" | "slide" | "map", index?: number) {
-    return async () => {
-      await refresh();
-      setPickerMode("single");
-      setPickerTarget(target);
-      setSlideTargetIndex(typeof index === "number" ? index : null);
-      setPickerOpen(true);
-    };
-  }
+  const leave = async (e: React.MouseEvent) => {
+    if (!dirty) return;
+    e.preventDefault();
+    const ok = await confirm({
+      title: "Quitter sans enregistrer ?",
+      description: "Les modifications de cette section seront perdues.",
+      confirmLabel: "Quitter sans enregistrer",
+      cancelLabel: "Rester",
+      danger: true,
+    });
+    if (ok) router.push("/admin/sections");
+  };
 
-  function openMultiPicker() {
-    return async () => {
-      await refresh();
-      setSelectedMedia([]);
-      setPickerMode("multi");
-      setPickerTarget("slide");
-      setPickerOpen(true);
-    };
-  }
+  const Icon = KIND_ICON[f.kind];
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="title">Titre *</Label>
-            <Input id="title" name="title" required defaultValue={section?.title} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="nav_title">Titre de navigation *</Label>
-            <Input
-              id="nav_title"
-              name="nav_title"
-              required
-              defaultValue={section?.nav_title || section?.title}
-              placeholder="Libellé court pour la navigation"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="section_key">Clé de section *</Label>
-            <Input
-              id="section_key"
-              name="section_key"
-              required
-              defaultValue={section?.section_key}
-              placeholder="ex. notre-histoire"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="layout_type">Type de mise en page *</Label>
-            <Select
-              name="layout_type"
-              value={layoutType}
-              onValueChange={(value) => setLayoutType(value as LayoutType)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="text-left">Texte à gauche</SelectItem>
-                <SelectItem value="text-right">Texte à droite</SelectItem>
-                <SelectItem value="centered">Centré</SelectItem>
-                <SelectItem value="full-bleed">Pleine largeur</SelectItem>
-                <SelectItem value="grid">Grille</SelectItem>
-                <SelectItem value="faq">Questions</SelectItem>
-                <SelectItem value="map">Carte</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+      <PageHeader
+        back={{ href: "/admin/sections", label: "Page d’accueil", onClick: leave }}
+        title={f.title.trim() || (section ? "Sans titre" : `Nouvelle section : ${KINDS[f.kind].label.toLowerCase()}`)}
+        badge={section ? <LiveBadge live={baseline.is_visible} on="Affichée" off="Masquée" /> : null}
+        description={
+          <span className="inline-flex items-center gap-1.5">
+            <Icon className="size-3.5" /> {KINDS[f.kind].label}
+          </span>
+        }
+        actions={
+          section && baseline.is_visible ? (
+            <Button variant="outline" asChild>
+              <a href={`/#${section.section_key}`} target="_blank" rel="noopener noreferrer">
+                <ExternalLink /> Voir sur le site
+              </a>
+            </Button>
+          ) : null
+        }
+      />
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="subtitle">Sous‑titre</Label>
-            <Input id="subtitle" name="subtitle" defaultValue={section?.subtitle || ""} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="display_order">Ordre d’affichage</Label>
-            <Input
-              id="display_order"
-              name="display_order"
-              type="number"
-              defaultValue={section?.display_order || 0}
-            />
-          </div>
-        </div>
+      <form id={FORM_ID} onSubmit={save} className="space-y-6">
+        <Panel>
+          <Switch
+            id="is_visible"
+            checked={f.is_visible}
+            onChange={(v) => set("is_visible", v)}
+            label="Affichée sur la page d’accueil"
+            description={f.is_visible ? "Les visiteurs voient cette section." : "Cachée. Son contenu est gardé."}
+          />
+        </Panel>
 
-        <div className="space-y-2">
-          <Label htmlFor="background_image">Image d’arrière‑plan</Label>
-          <p className="text-xs text-muted-foreground">
-            Utilisée par les types Grille (dunes de midi) et Témoignages (fond du soir). Vide = l’image du design.
-          </p>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-2">
+        <Panel title="Titre">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Titre de la section" htmlFor="title">
               <Input
-                id="background_image"
-                name="background_image"
-                value={backgroundImage}
-                onChange={(e) => setBackgroundImage(e.target.value)}
-                placeholder="Collez l’URL de l’image ou choisissez dans la bibliothèque"
+                id="title"
+                required
+                value={f.title}
+                onChange={(e) => {
+                  const title = e.target.value;
+                  setF((p) => ({
+                    ...p,
+                    title,
+                    nav_title: navTouched ? p.nav_title : title,
+                    section_key: keyTouched ? p.section_key : slugify(title),
+                  }));
+                }}
               />
-              <Button type="button" variant="outline" onClick={openSinglePicker("background")}>
-                Choisir
-              </Button>
-            </div>
-            {backgroundImage && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={backgroundImage}
-                alt="Aperçu de l’arrière‑plan"
-                className="h-32 w-full rounded-xl object-cover"
+            </Field>
+            <Field label="Nom dans le menu" htmlFor="nav_title" hint="Court, pour le menu en haut du site.">
+              <Input
+                id="nav_title"
+                value={f.nav_title}
+                placeholder={f.title}
+                onChange={(e) => {
+                  setNavTouched(true);
+                  set("nav_title", e.target.value);
+                }}
               />
-            )}
+            </Field>
           </div>
-        </div>
+          {SHOWS_SUBTITLE.includes(f.kind) ? (
+            <Field label="Sous-titre" htmlFor="subtitle" optional hint="Une ligne sous le titre.">
+              <Input id="subtitle" value={f.subtitle} onChange={(e) => set("subtitle", e.target.value)} />
+            </Field>
+          ) : null}
+        </Panel>
 
-        {layoutType === "centered" && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Texte de section</Label>
-              <Textarea
-                value={centeredText}
-                onChange={(e) => setCenteredText(e.target.value)}
-                rows={5}
-                placeholder="Écrivez le texte de l’histoire..."
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Image centrée (optionnelle)</Label>
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap gap-2">
-                  <Input
-                    value={centeredImage}
-                    onChange={(e) => setCenteredImage(e.target.value)}
-                    placeholder="Collez l’URL de l’image ou choisissez dans la bibliothèque"
-                  />
-                  <Button type="button" variant="outline" onClick={openSinglePicker("centered")}>
-                    Choisir
-                  </Button>
-                </div>
-                {centeredImage && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={centeredImage} alt="Aperçu centré" className="h-32 w-full rounded-xl object-cover" />
-                )}
+        {/* ---------- content, by kind ---------- */}
+
+        {f.kind === "centered" || f.kind === "side" ? (
+          <Panel title="Contenu">
+            <div className={cn("grid gap-6", f.kind === "side" && "md:grid-cols-[1.2fr_1fr]")}>
+              <Field label="Texte" htmlFor="text" hint="Chaque ligne devient un paragraphe.">
+                <Textarea id="text" rows={8} value={f.text} onChange={(e) => set("text", e.target.value)} />
+              </Field>
+              <div className="space-y-4">
+                <Field label={f.kind === "side" ? "Grande photo" : "Photo sous le texte"} optional={f.kind === "centered"}>
+                  <ImageField value={f.image} onChange={(v) => set("image", v)} label="photo de la section" />
+                </Field>
+                {f.kind === "side" ? (
+                  <Field label="Place de la photo">
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { left: true, label: "À gauche" },
+                        { left: false, label: "À droite" },
+                      ].map((o) => (
+                        <button
+                          key={o.label}
+                          type="button"
+                          aria-pressed={f.photoLeft === o.left}
+                          onClick={() => set("photoLeft", o.left)}
+                          className={cn(
+                            "flex items-center gap-2 rounded-md border p-2 text-sm transition-colors",
+                            f.photoLeft === o.left ? "border-stone-900 bg-stone-50 font-medium" : "hover:bg-secondary/60"
+                          )}
+                        >
+                          <span className={cn("flex h-6 w-10 overflow-hidden rounded-sm border", !o.left && "flex-row-reverse")}>
+                            <span className="w-3/5 bg-stone-400" />
+                            <span className="flex-1 bg-white" />
+                          </span>
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                ) : null}
               </div>
             </div>
-          </div>
-        )}
+          </Panel>
+        ) : null}
 
-        {layoutType === "grid" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label>Cartes de grille</Label>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setGridCards((prev) => [
-                    ...prev,
-                    { title: "", description: "" },
-                  ])
-                }
-              >
-                  <Plus size={16} className="mr-1" /> Ajouter une carte
-              </Button>
-            </div>
-            {gridCards.map((card, i) => (
-              <div key={i} className="rounded-xl border border-border/70 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm text-muted-foreground">Carte {i + 1}</span>
-                  <div className="flex">
-                    <MoveButtons index={i} count={gridCards.length} label={`la carte ${i + 1}`} onMove={(a, b) => setGridCards(move(gridCards, a, b))} />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Supprimer la carte ${i + 1}`}
-                      onClick={() => setGridCards(gridCards.filter((_, idx) => idx !== i))}
-                    >
-                      <Trash2 size={16} />
-                    </Button>
-                  </div>
+        {f.kind === "map" ? (
+          <Panel title="Contenu">
+            <Field label="Texte à côté de la carte" htmlFor="text" hint="Chaque ligne devient un paragraphe.">
+              <Textarea id="text" rows={7} value={f.text} onChange={(e) => set("text", e.target.value)} />
+            </Field>
+            <Hint className="rounded-md bg-secondary/60 p-3">
+              Les points de la carte viennent des voyages en ligne qui ont une position (page du voyage, « Position sur la carte »). La ville de
+              départ se change dans Paramètres.
+            </Hint>
+          </Panel>
+        ) : null}
+
+        {f.kind === "grid" ? (
+          <Panel title="Blocs" description="Chaque bloc a un titre court et une ou deux phrases." bodyClassName="space-y-3">
+            {f.cards.map((c, i) => (
+              <div key={i} className="space-y-2 rounded-lg border p-3">
+                <div className="flex items-center gap-1">
+                  <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+                  <Input
+                    value={c.title}
+                    placeholder="Titre"
+                    aria-label={`Titre du bloc ${i + 1}`}
+                    className="font-medium"
+                    onChange={(e) => set("cards", f.cards.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
+                  />
+                  <MoveButtons index={i} count={f.cards.length} label={`le bloc ${i + 1}`} onMove={(a, b) => set("cards", move(f.cards, a, b))} />
+                  <RemoveButton label={`Supprimer le bloc ${i + 1}`} onClick={() => set("cards", f.cards.filter((_, j) => j !== i))} />
                 </div>
-                <Input
-                  placeholder="Titre"
-                  value={card.title}
-                  onChange={(e) => {
-                    const updated = [...gridCards];
-                    updated[i] = { ...updated[i], title: e.target.value };
-                    setGridCards(updated);
-                  }}
-                />
                 <Textarea
-                  placeholder="Description"
-                  value={card.description}
-                  onChange={(e) => {
-                    const updated = [...gridCards];
-                    updated[i] = { ...updated[i], description: e.target.value };
-                    setGridCards(updated);
-                  }}
-                  rows={3}
+                  rows={2}
+                  value={c.description}
+                  placeholder="Texte"
+                  aria-label={`Texte du bloc ${i + 1}`}
+                  onChange={(e) => set("cards", f.cards.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))}
                 />
               </div>
             ))}
-          </div>
-        )}
+            <Button type="button" variant="outline" size="sm" onClick={() => set("cards", [...f.cards, { title: "", description: "" }])}>
+              <Plus /> Ajouter un bloc
+            </Button>
+          </Panel>
+        ) : null}
 
-        {layoutType === "full-bleed" && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Texte de section</Label>
-              <Textarea
-                value={fullBleedText}
-                onChange={(e) => setFullBleedText(e.target.value)}
-                rows={4}
-                placeholder="Court paragraphe descriptif..."
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <Label>Images de galerie</Label>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={openMultiPicker()}>
-                  Ajouter depuis la bibliothèque
-                </Button>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                value={fullBleedInput}
-                onChange={(e) => setFullBleedInput(e.target.value)}
-                placeholder="Collez l’URL de l’image"
-              />
-              <Button
-                type="button"
-                onClick={() => {
-                  const trimmed = fullBleedInput.trim();
-                  if (!trimmed) return;
-                  setFullBleedSlides((prev) => [...prev, { url: trimmed, caption: "" }]);
-                  setFullBleedInput("");
-                }}
-              >
-                Ajouter l’URL
-              </Button>
-            </div>
-            {fullBleedSlides.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/70 p-6 text-sm text-muted-foreground">
-                <ImageIcon size={18} />
-                Aucune image de galerie pour le moment.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {fullBleedSlides.map((slide, i) => (
-                  <div key={`${slide.url}-${i}`} className="rounded-xl border border-border/70 p-4 space-y-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Input
-                        value={slide.url}
-                        onChange={(e) => {
-                          const updated = [...fullBleedSlides];
-                          updated[i] = { ...updated[i], url: e.target.value };
-                          setFullBleedSlides(updated);
-                        }}
-                        placeholder="URL de l’image"
-                      />
-                      <Button type="button" variant="outline" onClick={openSinglePicker("slide", i)}>
-                        Choisir
-                      </Button>
-                      <MoveButtons index={i} count={fullBleedSlides.length} label={`la photo ${i + 1}`} onMove={(a, b) => setFullBleedSlides(move(fullBleedSlides, a, b))} />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setFullBleedSlides(fullBleedSlides.filter((_, idx) => idx !== i))}
-                      >
-                        <Trash2 size={16} />
-                      </Button>
-                    </div>
-                    <Input
-                      value={slide.caption}
-                      onChange={(e) => {
-                        const updated = [...fullBleedSlides];
-                        updated[i] = { ...updated[i], caption: e.target.value };
-                        setFullBleedSlides(updated);
-                      }}
-                      placeholder="Légende (optionnelle)"
-                    />
-                    {slide.url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={slide.url} alt={`Diapositive ${i + 1}`} className="h-32 w-full rounded-xl object-cover" />
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {layoutType === "faq" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label>Questions</Label>
-              <Button type="button" variant="outline" onClick={() => setFaqItems((prev) => [...prev, { q: "", a: "" }])}>
-                <Plus size={16} className="mr-1" /> Ajouter une question
-              </Button>
-            </div>
-            {faqItems.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucune question : la section ne s’affichera pas.</p>
-            ) : null}
-            {faqItems.map((item, i) => (
-              <div key={i} className="space-y-2 rounded-xl border border-border/70 p-4">
-                <div className="flex gap-1">
+        {f.kind === "faq" ? (
+          <Panel title="Questions" bodyClassName="space-y-3">
+            {f.items.length === 0 ? <Hint>Aucune question : la section ne s’affiche pas.</Hint> : null}
+            {f.items.map((q, i) => (
+              <div key={i} className="space-y-2 rounded-lg border p-3">
+                <div className="flex items-center gap-1">
                   <Input
+                    value={q.q}
                     placeholder="Question"
                     aria-label={`Question ${i + 1}`}
-                    value={item.q}
-                    onChange={(e) => setFaqItems(faqItems.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))}
+                    className="font-medium"
+                    onChange={(e) => set("items", f.items.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))}
                   />
-                  <MoveButtons index={i} count={faqItems.length} label={`la question ${i + 1}`} onMove={(a, b) => setFaqItems(move(faqItems, a, b))} />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Supprimer la question ${i + 1}`}
-                    onClick={() => setFaqItems(faqItems.filter((_, j) => j !== i))}
-                  >
-                    <Trash2 size={16} />
-                  </Button>
+                  <MoveButtons index={i} count={f.items.length} label={`la question ${i + 1}`} onMove={(a, b) => set("items", move(f.items, a, b))} />
+                  <RemoveButton label={`Supprimer la question ${i + 1}`} onClick={() => set("items", f.items.filter((_, j) => j !== i))} />
                 </div>
                 <Textarea
+                  rows={3}
+                  value={q.a}
                   placeholder="Réponse"
                   aria-label={`Réponse ${i + 1}`}
-                  rows={3}
-                  value={item.a}
-                  onChange={(e) => setFaqItems(faqItems.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))}
+                  onChange={(e) => set("items", f.items.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))}
                 />
               </div>
             ))}
-          </div>
-        )}
+            <Button type="button" variant="outline" size="sm" onClick={() => set("items", [...f.items, { q: "", a: "" }])}>
+              <Plus /> Ajouter une question
+            </Button>
+          </Panel>
+        ) : null}
 
-        {layoutType === "map" && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Texte de section</Label>
-              <Textarea value={mapText} onChange={(e) => setMapText(e.target.value)} rows={6} />
-              <Hint>
-                Une ligne = un paragraphe. Les points de la carte viennent des programmes publiés qui ont une latitude
-                et une longitude. La ville de départ se règle dans Paramètres.
-              </Hint>
-            </div>
-            <div className="space-y-2">
-              <Label>Image (optionnelle)</Label>
-              <div className="flex flex-wrap gap-2">
-                <Input
-                  value={mapImage}
-                  onChange={(e) => setMapImage(e.target.value)}
-                  placeholder="Collez l’URL de l’image ou choisissez dans la bibliothèque"
-                />
-                <Button type="button" variant="outline" onClick={openSinglePicker("map")}>
-                  Choisir
-                </Button>
-              </div>
-              <Hint>Gardée avec la section, mais le design actuel de la carte ne l’affiche pas.</Hint>
-            </div>
-          </div>
-        )}
+        {f.kind === "gallery" ? (
+          <Panel title="Photos" description="Les 6 premières s’affichent, les autres avec « Voir les photos ». Les légendes apparaissent quand la photo est ouverte en grand.">
+            <Field label="Texte d’introduction" htmlFor="text" optional>
+              <Textarea id="text" rows={2} value={f.text} onChange={(e) => set("text", e.target.value)} />
+            </Field>
+            <ImageList
+              urls={f.images}
+              onChange={(v) => set("images", v)}
+              captions={f.captions}
+              onCaptionsChange={(v) => set("captions", v)}
+              label="galerie"
+            />
+          </Panel>
+        ) : null}
 
-        {(layoutType === "text-left" || layoutType === "text-right") && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="use_quotes"
-                checked={useQuotes}
-                onChange={(e) => setUseQuotes(e.target.checked)}
-                className="h-4 w-4"
-              />
-              <Label htmlFor="use_quotes">Utiliser des témoignages à la place du texte + image</Label>
-            </div>
-
-            {useQuotes ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <Label>Témoignages</Label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() =>
-                      setQuotes((prev) => [
-                        ...prev,
-                        { name: "", location: "", text: "", rating: 5 },
-                      ])
-                    }
-                  >
-                    <Plus size={16} className="mr-1" /> Ajouter un témoignage
-                  </Button>
-                </div>
-                {quotes.map((quote, i) => (
-                  <div key={i} className="rounded-xl border border-border/70 p-4 space-y-3">
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <Input
-                        placeholder="Nom"
-                        value={quote.name}
-                        onChange={(e) => {
-                          const updated = [...quotes];
-                          updated[i] = { ...updated[i], name: e.target.value };
-                          setQuotes(updated);
-                        }}
-                      />
-                      <Input
-                        placeholder="Lieu"
-                        value={quote.location}
-                        onChange={(e) => {
-                          const updated = [...quotes];
-                          updated[i] = { ...updated[i], location: e.target.value };
-                          setQuotes(updated);
-                        }}
-                      />
-                    </div>
-                    <Textarea
-                      placeholder="Texte du témoignage"
-                      value={quote.text}
-                      onChange={(e) => {
-                        const updated = [...quotes];
-                        updated[i] = { ...updated[i], text: e.target.value };
-                        setQuotes(updated);
-                      }}
-                      rows={3}
-                    />
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Label>Note</Label>
-                        <Input
-                          type="number"
-                          min="1"
-                          max="5"
-                          value={quote.rating}
-                          onChange={(e) => {
-                            const updated = [...quotes];
-                            updated[i] = { ...updated[i], rating: parseInt(e.target.value) || 5 };
-                            setQuotes(updated);
-                          }}
-                          className="w-20"
-                        />
-                      </div>
-                      <div className="flex">
-                        <MoveButtons index={i} count={quotes.length} label={`l’avis ${i + 1}`} onMove={(a, b) => setQuotes(move(quotes, a, b))} />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Supprimer l’avis ${i + 1}`}
-                          onClick={() => setQuotes(quotes.filter((_, idx) => idx !== i))}
-                        >
-                          <Trash2 size={16} />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Texte de section</Label>
-                  <Textarea
-                    value={textSideText}
-                    onChange={(e) => setTextSideText(e.target.value)}
-                    rows={5}
-                    placeholder="Écrivez le texte de la section..."
+        {f.kind === "reviews" ? (
+          <Panel title="Avis" description="Un avis s’affiche à la fois. Le visiteur passe de l’un à l’autre en cliquant sur les noms." bodyClassName="space-y-3">
+            {f.quotes.length === 0 ? <Hint>Aucun avis : la section ne s’affiche pas.</Hint> : null}
+            {f.quotes.map((q, i) => (
+              <div key={i} className="space-y-2 rounded-lg border p-3">
+                <div className="flex flex-wrap items-center gap-1">
+                  <Input
+                    value={q.name}
+                    placeholder="Nom"
+                    aria-label={`Nom ${i + 1}`}
+                    className="max-w-[14rem] font-medium"
+                    onChange={(e) => set("quotes", f.quotes.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                   />
+                  <Input
+                    value={q.location}
+                    placeholder="Ville, pays"
+                    aria-label={`Ville ${i + 1}`}
+                    className="max-w-[12rem]"
+                    onChange={(e) => set("quotes", f.quotes.map((x, j) => (j === i ? { ...x, location: e.target.value } : x)))}
+                  />
+                  <Stars value={q.rating} label={`Note de l’avis ${i + 1}`} onChange={(n) => set("quotes", f.quotes.map((x, j) => (j === i ? { ...x, rating: n } : x)))} />
+                  <span className="ml-auto flex">
+                    <MoveButtons index={i} count={f.quotes.length} label={`l’avis ${i + 1}`} onMove={(a, b) => set("quotes", move(f.quotes, a, b))} />
+                    <RemoveButton label={`Supprimer l’avis ${i + 1}`} onClick={() => set("quotes", f.quotes.filter((_, j) => j !== i))} />
+                  </span>
                 </div>
-                <div className="space-y-2">
-                  <Label>Image (optionnelle)</Label>
-                  <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Input
-                        value={textSideImage}
-                        onChange={(e) => setTextSideImage(e.target.value)}
-                        placeholder="Collez l’URL de l’image ou choisissez dans la bibliothèque"
-                      />
-                      <Button type="button" variant="outline" onClick={openSinglePicker("text-side")}>
-                        Choisir
-                      </Button>
-                    </div>
-                    {textSideImage && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={textSideImage} alt="Aperçu de la section" className="h-32 w-full rounded-xl object-cover" />
-                    )}
-                  </div>
-                </div>
+                <Textarea
+                  rows={3}
+                  value={q.text}
+                  placeholder="Ce que le voyageur a dit"
+                  aria-label={`Texte de l’avis ${i + 1}`}
+                  onChange={(e) => set("quotes", f.quotes.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
+                />
               </div>
-            )}
-          </div>
-        )}
+            ))}
+            <Button type="button" variant="outline" size="sm" onClick={() => set("quotes", [...f.quotes, { name: "", location: "", text: "", rating: 5 }])}>
+              <Plus /> Ajouter un avis
+            </Button>
+          </Panel>
+        ) : null}
 
-        <div className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            id="is_visible"
-            name="is_visible"
-            defaultChecked={section?.is_visible ?? true}
-            className="h-4 w-4"
-          />
-          <Label htmlFor="is_visible">Visible</Label>
+        {USES_BACKGROUND.includes(f.kind) ? (
+          <Panel title="Photo de fond" description="Derrière toute la section. Sans photo, celle du design est utilisée.">
+            <div className="max-w-md">
+              <ImageField value={f.background_image} onChange={(v) => set("background_image", v)} label="photo de fond" emptyText="Photo du design" />
+            </div>
+          </Panel>
+        ) : null}
+
+        <div className="rounded-xl border bg-card">
+          <button
+            type="button"
+            onClick={() => setAdvanced((a) => !a)}
+            aria-expanded={advanced}
+            className="flex w-full items-center justify-between px-5 py-3 text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            Réglages avancés
+            <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
+          </button>
+          {advanced ? (
+            <div className="grid gap-4 border-t p-5 md:grid-cols-2">
+              <Field label="Type de section" htmlFor="kind" hint="Changer de type garde le titre, mais seuls les champs du nouveau type sont enregistrés.">
+                <Select value={f.kind} onValueChange={(v) => set("kind", v as SectionKind)}>
+                  <SelectTrigger id="kind" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(KINDS) as SectionKind[]).map((k) => (
+                      <SelectItem key={k} value={k}>
+                        {KINDS[k].label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Identifiant" htmlFor="section_key" hint={`Sert au lien du menu : /#${f.section_key || "…"}. À changer seulement si vous savez pourquoi.`}>
+                <Input
+                  id="section_key"
+                  value={f.section_key}
+                  onChange={(e) => {
+                    setKeyTouched(true);
+                    set("section_key", e.target.value);
+                  }}
+                  onBlur={() => set("section_key", slugify(f.section_key))}
+                />
+              </Field>
+            </div>
+          ) : null}
         </div>
 
-        <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Annuler
-          </Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? "Enregistrement..." : section ? "Mettre à jour" : "Créer"}
-          </Button>
-        </div>
+        <SaveBar
+          form={FORM_ID}
+          dirty={dirty}
+          saving={saving}
+          isNew={!section}
+          saveLabel={section ? "Enregistrer" : "Créer la section"}
+          onDiscard={() => setF(baseline)}
+        />
       </form>
-
-      <MediaLibraryDialog
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        media={media}
-        loading={mediaLoading}
-        onRefresh={refresh}
-        multiple={pickerMode === "multi"}
-        selectedUrls={selectedMedia}
-        onToggleSelect={(url) => {
-          setSelectedMedia((prev) =>
-            prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
-          );
-        }}
-        onPick={(url) => {
-          if (pickerTarget === "background") setBackgroundImage(url);
-          if (pickerTarget === "centered") setCenteredImage(url);
-          if (pickerTarget === "text-side") setTextSideImage(url);
-          if (pickerTarget === "map") setMapImage(url);
-          if (pickerTarget === "slide" && slideTargetIndex !== null) {
-            setFullBleedSlides((prev) =>
-              prev.map((slide, idx) =>
-                idx === slideTargetIndex ? { ...slide, url } : slide
-              )
-            );
-          }
-        }}
-        onConfirm={() => {
-          setFullBleedSlides((prev) => [
-            ...prev,
-            ...selectedMedia.map((url) => ({ url, caption: "" })),
-          ]);
-          setPickerOpen(false);
-        }}
-        title="Sélectionner des médias pour la section"
-      />
+      {dialog}
     </>
   );
 }

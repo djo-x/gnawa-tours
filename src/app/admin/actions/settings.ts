@@ -37,7 +37,7 @@ export async function updateHeroSettings(data: {
   revalidatePath("/");
   revalidatePath("/voyages/[slug]", "page");
   revalidatePath("/sitemap.xml");
-  revalidatePath("/admin/settings");
+  revalidatePath("/admin/sections");
   return { success: true };
 }
 
@@ -89,8 +89,7 @@ export async function updateBookingStatus(id: string, status: string) {
     .eq("id", id);
   if (error) return { error: error.message };
 
-  revalidatePath("/admin/bookings");
-  revalidatePath(`/admin/bookings/${id}`);
-  revalidatePath("/admin/dashboard");
+  // The sidebar shows the number of new requests on every admin page.
+  revalidatePath("/admin", "layout");
   return { success: true };
 }

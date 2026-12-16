@@ -181,7 +181,7 @@ export function normalizeSettings(map: Record<string, unknown>): SiteSettings {
   };
 }
 
-function normalizeHero(row: Record<string, unknown> | null): HeroSettings {
+export function normalizeHero(row: Record<string, unknown> | null): HeroSettings {
   const h = defaults.hero_settings;
   if (!row) return { id: "default", ...h, created_at: "", updated_at: "" };
   const opacity = num(row.overlay_opacity);
