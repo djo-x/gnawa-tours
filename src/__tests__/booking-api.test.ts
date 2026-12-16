@@ -136,6 +136,6 @@ describe("bookings route source", () => {
     const { readFileSync } = require("node:fs") as typeof import("node:fs");
     const src = readFileSync(require.resolve("@/app/api/bookings/route"), "utf8");
     expect(src).toMatch(/\.insert\(/);
-    expect(src).not.toMatch(/\.insert\([^;]*?\)\s*\.select\(/s);
+    expect(src).not.toMatch(/\.insert\([^;]*?\)\s*\.select\(/);
   });
 });
