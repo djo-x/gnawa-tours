@@ -1,22 +1,17 @@
 # Gnaoua Tours
 
-Premium travel agency website specializing in Algerian Sahara expeditions (Djanet/Tadrart Rouge, Illizi/Ihrir). Features a cinematic public website with smooth-scroll animations and a full admin panel.
+Website of Gnaoua Tours, a travel agency for Sahara trips in Algeria (Djanet, Tadrart Rouge, Ihrir, Sefar), with an admin panel.
 
-## Tech Stack
+The public site follows one day: sunrise over the dunes, the trips, the story, midday, the map and the gallery, sunset reviews, the fire, then a starry night with questions, booking and footer. Each trip has its own page at `/voyages/[slug]`. Booking requests are saved in Supabase and then sent by WhatsApp.
 
-- **Framework**: Next.js 16 (App Router, TypeScript)
-- **Styling**: Tailwind CSS v4, shadcn/ui
-- **Database**: Supabase (PostgreSQL + Auth + Storage)
-- **Animations**: GSAP ScrollTrigger, Lenis smooth scroll, Framer Motion
-- **Fonts**: Playfair Display (headings) + DM Sans (body)
+## Tech stack
 
-## Getting Started
+- **Framework**: Next.js 16 (App Router, TypeScript, React 19)
+- **Styling**: public site in plain CSS (`src/app/(public)/site.css`, scoped under `.site`); admin in Tailwind CSS v4 and shadcn/ui
+- **Database**: Supabase (PostgreSQL, Auth, Storage)
+- **Fonts**: Marcellus and Albert Sans on the public site; Bodoni Moda and Space Grotesk in the admin only
 
-### Prerequisites
-
-- Node.js 18+
-- npm
-- A Supabase project (free tier works)
+## Getting started
 
 ### 1. Install dependencies
 
@@ -24,122 +19,110 @@ Premium travel agency website specializing in Algerian Sahara expeditions (Djane
 npm install
 ```
 
-### 2. Set up environment variables
-
-Copy the example env file and fill in your Supabase credentials:
+### 2. Environment variables
 
 ```bash
 cp .env.local.example .env.local
 ```
 
-Required variables:
-- `NEXT_PUBLIC_SUPABASE_URL` - Your Supabase project URL
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Your Supabase anon/public key
-- `SUPABASE_SERVICE_ROLE_KEY` - Your Supabase service role key
+| Variable | Use |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon (public) key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key |
+| `NEXT_PUBLIC_SITE_URL` | Public address of the site, e.g. `https://gnawatours.com`. Used for canonical URLs, the sitemap, JSON-LD and link previews |
 
-Optional (admin booking notifications):
-- `NEXT_PUBLIC_APP_URL` - Public URL of the app (e.g. `https://gnawatours.com`). Used for "View booking" links in email/Telegram. Defaults to `https://${VERCEL_URL}` on Vercel or `http://localhost:3000` in dev.
-- **Resend (email):** `RESEND_API_KEY`, `RESEND_FROM` (sender; use a verified domain or Resend’s onboarding domain for testing). Recipient e-mails are configured in **Admin → Settings → Notifications de réservation** (multiple allowed).
-- **Telegram:** `TELEGRAM_BOT_TOKEN` (from BotFather). Chat IDs are configured in **Admin → Settings → Notifications de réservation** (multiple allowed).
+Without the two Supabase variables the public site runs on the built-in content (`src/lib/default-content.json`), which is handy for design work. As soon as Supabase is configured, only the database is used: an empty or failing query shows an empty block, never sample content.
 
-If the API key / token is not set, or no recipients are configured in the panel, the app still works; the corresponding notifications are skipped.
+There are no notification variables any more: bookings arrive in **Admin → Réservations** and on WhatsApp.
 
-### 3. Set up the database
+### 3. Database (new Supabase project)
 
-Run the migration SQL in your Supabase SQL Editor:
+Run these files in the Supabase SQL editor, in this order:
 
-1. Go to your Supabase Dashboard > SQL Editor
-2. Copy and run `supabase/migrations/001_initial_schema.sql`
-3. Copy and run `supabase/seed.sql` for sample data
+1. `supabase/migrations/001_initial_schema.sql` to `009_notification_settings.sql`, in number order
+2. `supabase/migrations/010_redesign.sql`
+3. `supabase/seed_redesign.sql` (the content of the site: hero, 3 trips, 7 sections, settings)
+4. `supabase/011_cleanup_after_launch.sql`
 
-### 4. Create a Storage bucket
+The old `seed.sql` and `seed_fr.sql` were removed: they described the previous design.
 
-1. Go to Supabase Dashboard > Storage
-2. Create a new public bucket called `gnawa-media`
+### 4. Storage
 
-### 5. Create an admin user
+Create a public bucket called `gnawa-media` (migration `005` also sets it up). The photos of the design itself live in `public/images/desert/` and are served by the site.
 
-1. Go to Supabase Dashboard > Authentication > Users
-2. Create a new user with email/password
-3. Use these credentials to log in at `/admin/login`
+### 5. Admin user
 
-### 6. Run the development server
+In Supabase, Authentication → Users, create a user, then log in at `/admin/login`. **Turn off public sign-ups**: every logged-in account has full admin rights.
+
+### 6. Run
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) for the public site.
-Open [http://localhost:3000/admin/login](http://localhost:3000/admin/login) for the admin panel.
+- Public site: http://localhost:3000
+- Admin: http://localhost:3000/admin/login
 
-## Project Structure
+## Going live with the redesign (existing database)
+
+The owner does these steps; nothing here runs automatically.
+
+1. Back up the database in Supabase.
+2. Run `supabase/migrations/010_redesign.sql` in the Supabase SQL editor. It only adds or relaxes things: the current site keeps working.
+3. Check the Vercel preview of the `redesign` branch. Until the seed runs, it shows the old content in the new design.
+4. Merge, wait for the deployment, then run `supabase/seed_redesign.sql` **once**. Old trips and sections are hidden, not deleted, and the old content is copied to the `backup_redesign` schema. Running the seed again would overwrite later admin edits.
+5. In Vercel, set `NEXT_PUBLIC_SITE_URL` to the real address. Remove `RESEND_API_KEY`, `RESEND_FROM`, `TELEGRAM_BOT_TOKEN` and `NEXT_PUBLIC_APP_URL`.
+6. Run `supabase/011_cleanup_after_launch.sql` (removes the old notification and showcase settings, which were publicly readable).
+7. In Supabase, Authentication: **turn off public sign-ups**. Every logged-in account has full admin rights in this project.
+8. Send one test booking from a phone and find it in **Réservations**.
+9. In the admin: replace the 3 sample reviews, add prices and dates, replace photos with the originals.
+
+## Where things are edited
+
+| On the site | In the admin |
+|---|---|
+| Hero title, text, button, photo (empty = animated sunrise), veil | Paramètres → Section héros |
+| Site name, logo, phone, e-mail, address, WhatsApp number, Instagram, departure city | Paramètres → Paramètres du site |
+| Trips, their pages, day photos and nights, lists, questions, map position | Programmes (use **Dupliquer** to start a new trip) |
+| Story, Why us, Map text, Gallery, Reviews, Bivouac, Questions | Sections |
+| Booking requests | Réservations |
+
+## Project structure
 
 ```
 src/
 ├── app/
-│   ├── (public)/          # Public website (home page)
-│   ├── admin/             # Admin panel routes
-│   │   ├── actions/       # Server actions (programs, sections, settings)
-│   │   ├── bookings/      # Booking management
-│   │   ├── dashboard/     # Admin dashboard
-│   │   ├── login/         # Auth login
-│   │   ├── media/         # Media library
-│   │   ├── programs/      # Program CRUD
-│   │   ├── sections/      # Section CRUD
-│   │   └── settings/      # Hero & site settings
-│   └── api/               # API routes (bookings, upload)
+│   ├── (public)/            # Public site: layout, home, /voyages/[slug], site.css
+│   ├── admin/               # Admin pages and server actions
+│   ├── api/bookings         # Booking requests (insert only, no read back)
+│   ├── api/upload           # Admin uploads (logged-in users only)
+│   ├── sitemap.ts, robots.ts
 ├── components/
-│   ├── admin/             # Admin components
-│   ├── ui/                # shadcn/ui components
-│   └── website/           # Public website components
-├── hooks/                 # Custom hooks (GSAP, parallax)
+│   ├── site/                # Public site components
+│   ├── admin/               # Admin components
+│   └── ui/                  # shadcn/ui (admin)
 ├── lib/
-│   ├── animations/        # GSAP config & presets
-│   └── supabase/          # Supabase client/server/middleware
-├── providers/             # Lenis smooth scroll provider
-├── styles/                # Font configuration
-└── types/                 # TypeScript types
+│   ├── content.ts           # Supabase reads for the public site
+│   ├── default-content.json # Content used only without Supabase
+│   ├── site.ts              # Prices, dates, WhatsApp, phone, slug helpers
+│   ├── program-schema.ts    # Programme form validation
+│   └── supabase/
+├── styles/                  # Fonts
+└── types/
+supabase/
+├── migrations/              # 001 to 010
+├── seed_redesign.sql
+└── 011_cleanup_after_launch.sql
+design/                      # Approved mockup and its content (reference)
 ```
 
-## Available Scripts
+## Scripts
 
 | Command | Description |
-|---------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Create production build |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run format` | Format code with Prettier |
-| `npm test` | Run tests |
-| `npm run test:watch` | Run tests in watch mode |
-
-## Admin Panel Features
-
-- **Dashboard**: Stats overview + recent booking requests
-- **Programs**: Full CRUD with itinerary builder, highlights, visibility toggle
-- **Sections**: Dynamic content sections with multiple layout types (centered, grid, full-bleed, text-left/right)
-- **Bookings**: Filterable table, status management, CSV export
-- **Media**: Upload/manage images with drag-and-drop, alt text editing
-- **Settings**: Hero section editor, site settings (name, contact, social)
-
-## Desert Color Palette
-
-| Color | Hex | Usage |
-|-------|-----|-------|
-| Sand | `#E8D5B7` | Secondary, muted backgrounds |
-| Gold | `#C4953A` | Primary, CTAs, accents |
-| Midnight | `#0C1B33` | Dark backgrounds, text |
-| Terracotta | `#B85C38` | Accent color |
-| Ivory | `#FAF5EF` | Background, light surfaces |
-| Charcoal | `#2C2C2C` | Body text |
-
-## Deployment
-
-Works with any Next.js-compatible host (Vercel, Netlify, etc.):
-
-```bash
-npm run build
-npm run start
-```
-
-Set the same environment variables on your hosting platform.
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run start` | Production server |
+| `npm run lint` | ESLint |
+| `npm test` | Jest tests |
