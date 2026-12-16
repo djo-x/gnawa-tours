@@ -4,7 +4,7 @@ export interface Booking {
   id: string;
   program_id: string | null;
   full_name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   group_size: number;
   message: string | null;

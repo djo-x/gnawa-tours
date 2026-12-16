@@ -1,4 +1,11 @@
-export type LayoutType = "text-left" | "text-right" | "centered" | "full-bleed" | "grid";
+export type LayoutType =
+  | "text-left"
+  | "text-right"
+  | "centered"
+  | "full-bleed"
+  | "grid"
+  | "faq"
+  | "map";
 
 export interface DynamicSection {
   id: string;

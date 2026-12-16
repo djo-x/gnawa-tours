@@ -1,0 +1,690 @@
+{
+  "hero_settings": {
+    "headline": "Le Sahara algérien, du lever aux étoiles",
+    "subheadline": "Circuits en 4x4, oasis et treks avec des guides touaregs, au départ d’Alger.",
+    "cta_text": "Choisir mon voyage",
+    "background_image": null,
+    "overlay_opacity": 0.45
+  },
+  "programs": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "title": "Tadrart Rouge",
+      "slug": "tadrart-rouge",
+      "description": "Falaises de grès rouge, arches naturelles et dunes aux teintes changeantes, au sud-est de Djanet.\nEntre falaises de grès rouge, arches naturelles et dunes aux teintes changeantes, cette région au sud-est de Djanet offre une immersion désertique inoubliable.\nDécouvrez des peintures et gravures préhistoriques de plus de 12 000 ans, témoins des anciens habitants et de la faune du Sahara. Un monde de silence et de beauté brute, où les horizons semblent infinis.",
+      "duration": "6 jours / 5 nuits",
+      "start_date": null,
+      "end_date": null,
+      "price_eur": null,
+      "price_dzd": null,
+      "difficulty": "easy",
+      "highlights": [
+        "Coucher de soleil à Tin Merzouga",
+        "Canyon d’In Djaren",
+        "Gravure « La vache qui pleure »",
+        "Peintures de plus de 12 000 ans"
+      ],
+      "itinerary": [
+        {
+          "day": 1,
+          "title": "Arrivée et transfert",
+          "description": "Accueil par l’équipe locale, transfert vers le bivouac\nPetit déjeuner et visite du marché pour acheter un chèche\nDépart en 4x4 vers la Tadrart\nDéjeuner en route",
+          "night": "Dîner et bivouac à Oued El Beridj",
+          "image": "/images/desert/guides.webp"
+        },
+        {
+          "day": 2,
+          "title": "Exploration de Oued El Beridj",
+          "description": "Petit déjeuner\nExploration de la région\nDéjeuner, puis départ vers Moul N’Aga",
+          "night": "Dîner et bivouac",
+          "image": "/images/desert/towers.webp"
+        },
+        {
+          "day": 3,
+          "title": "Tin Merzouga et coucher du soleil",
+          "description": "Départ via Tamezguida, In Djaren, Ouan Zaouatene\nDéjeuner sur le chemin\nArrivée à Tin Merzouga pour le coucher du soleil sur la dune",
+          "night": "Dîner et bivouac",
+          "image": "/images/desert/camels.webp"
+        },
+        {
+          "day": 4,
+          "title": "Erg Tin Merzouga et Idoukal",
+          "description": "Petit déjeuner et exploration matinale\nDéjeuner à Idoukal",
+          "night": "Dîner et bivouac",
+          "image": "/images/desert/walker.webp"
+        },
+        {
+          "day": 5,
+          "title": "Canyon d’In Djaren",
+          "description": "Petit déjeuner, départ vers Ouan n’Aguen\nDécouverte du canyon d’In Djaren après le déjeuner",
+          "night": "Dîner et bivouac à Tissetteka",
+          "image": "/images/desert/acacia.webp"
+        },
+        {
+          "day": 6,
+          "title": "Tassili d’Imaharatene et retour",
+          "description": "Petit déjeuner\nTraversée du Tassili d’Imaharatene et Tegharghart (« La vache qui pleure »)\nDéjeuner, visite de Djanet et de son marché artisanal",
+          "night": "Dîner et transfert à l’aéroport",
+          "image": "/images/desert/petro.webp"
+        }
+      ],
+      "gallery_urls": [
+        "/images/desert/dune.webp",
+        "/images/desert/man.webp",
+        "/images/desert/towers.webp",
+        "/images/desert/walker.webp",
+        "/images/desert/camels.webp",
+        "/images/desert/dunes.webp"
+      ],
+      "cover_image": "/images/desert/dune.webp",
+      "display_order": 1,
+      "is_published": true,
+      "facts": [
+        {
+          "label": "Transport",
+          "value": "4x4 avec guides locaux"
+        },
+        {
+          "label": "Nuits",
+          "value": "Bivouac sous tente"
+        },
+        {
+          "label": "Vol",
+          "value": "Alger, Djanet inclus"
+        }
+      ],
+      "notice": null,
+      "included": [
+        "Billet d’avion Alger, Djanet, Alger",
+        "Tous les transferts",
+        "Transport en 4x4 tout-terrain",
+        "Hébergement en bivouac ou lodges selon le programme",
+        "Pension complète, cuisine locale préparée sur place",
+        "Guides locaux expérimentés pour chaque sortie",
+        "Sites naturels, culturels et historiques",
+        "Animations authentiques pour toute la famille"
+      ],
+      "packing": [
+        "Sac de couchage chaud (non fourni)",
+        "Lampe frontale et piles de rechange",
+        "Chaussures de marche confortables",
+        "Vêtements pour la chaleur du jour et la fraîcheur de la nuit",
+        "Chapeau, foulard, lunettes de soleil",
+        "Crème solaire et baume à lèvres",
+        "Petite pharmacie personnelle",
+        "Gourde ou bouteille réutilisable",
+        "Produits d’hygiène biodégradables",
+        "Appareil photo, batteries et cartes mémoire",
+        "Petit sac à dos pour les excursions"
+      ],
+      "faq": [
+        {
+          "q": "Comment se passent les nuits ?",
+          "a": "Vous dormez en bivouac sous tente, au cœur du désert saharien. Il fait froid après le coucher du soleil : prévoyez des vêtements chauds."
+        },
+        {
+          "q": "Dois-je apporter un sac de couchage ?",
+          "a": "Oui. Le matelas et les couvertures sont fournis, mais votre sac de couchage apporte plus de confort."
+        },
+        {
+          "q": "Quelle est la taille des groupes ?",
+          "a": "Les départs se font en petits groupes afin de garantir confort, sécurité et convivialité."
+        },
+        {
+          "q": "Quels vêtements prévoir ?",
+          "a": "Des habits légers pour la journée et plus chauds pour le soir (pull ou polaire). N’oubliez pas casquette ou chapeau, crème solaire et lunettes de soleil."
+        },
+        {
+          "q": "Comment sont organisés les repas ?",
+          "a": "Nos cuisiniers touaregs préparent chaque jour des repas variés et généreux, avec des spécialités locales."
+        },
+        {
+          "q": "Qu’en est-il de la sécurité ?",
+          "a": "Le circuit est encadré par des guides touaregs expérimentés, exclusivement dans des zones sécurisées."
+        },
+        {
+          "q": "Puis-je utiliser mon téléphone et avoir Internet ?",
+          "a": "La couverture réseau est limitée. Certaines zones ne disposent pas d’Internet."
+        },
+        {
+          "q": "Et pour les sanitaires ?",
+          "a": "En pleine nature, comme dans la plupart des expéditions. Merci de ne laisser aucune trace."
+        }
+      ],
+      "latitude": 24.2929,
+      "longitude": 10.9334
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "title": "Ihrir",
+      "slug": "ihrir",
+      "description": "Une vallée verdoyante entre falaises et dunes : gueltas d’eau claire, palmiers-dattiers et gravures rupestres.\nAu cœur du Tassili n’Ajjer, Ihrir est une vallée verdoyante nichée entre falaises majestueuses et dunes du Sahara. Son oued serpente parmi les palmiers-dattiers et les tamaris, offrant des gueltas d’eau douce d’une rare beauté.\nClassée zone humide d’importance internationale, l’oasis abrite aussi des gravures et peintures rupestres plurimillénaires, témoins d’une vie ancienne et d’une faune aujourd’hui disparue.",
+      "duration": "5 jours / 4 nuits",
+      "start_date": null,
+      "end_date": null,
+      "price_eur": null,
+      "price_dzd": null,
+      "difficulty": "moderate",
+      "highlights": [
+        "Guelta d’Issendilène",
+        "Arche de Tikoubaouine",
+        "Village et oued d’Ihrir",
+        "Gravures de Tigharghart"
+      ],
+      "itinerary": [
+        {
+          "day": 1,
+          "title": "Arrivée et transfert",
+          "description": "Accueil par l’équipe locale, transfert vers le bivouac\nPetit déjeuner et visite du marché pour acheter un chèche\nDépart en 4x4 vers Tikoubaouine\nDéjeuner en route",
+          "night": "Bivouac",
+          "image": "/images/desert/guides.webp"
+        },
+        {
+          "day": 2,
+          "title": "Tikoubaouine",
+          "description": "Réveil tôt pour débuter le circuit, départ en 4x4 vers Tikoubaouine\nDécouverte de l’arche naturelle et des paysages rocheux sculptés par le vent et le sable\nInstallation du bivouac en fin d’après-midi",
+          "night": "Dîner préparé sur place, nuit sous tente d’expédition",
+          "image": "/images/desert/dunes.webp"
+        },
+        {
+          "day": 3,
+          "title": "Issendilène",
+          "description": "Petit déjeuner copieux, départ en 4x4 vers Issendilène\nTrek d’environ deux heures le long du majestueux canyon\nDécouverte de la célèbre guelta d’Issendilène, point d’eau emblématique du Tassili\nInstallation du bivouac en fin de journée",
+          "night": "Dîner et nuit sous tente en pleine nature",
+          "image": "/images/desert/swim.webp"
+        },
+        {
+          "day": 4,
+          "title": "Idharen et Ihrir",
+          "description": "Départ en 4x4 vers Idharen pour admirer les falaises\nPause déjeuner sur le parcours\nRoute vers le village d’Ihrir, célèbre pour son calme, son grand oued et sa végétation luxuriante",
+          "night": "Dîner et nuit sous tente",
+          "image": "/images/desert/palms.webp"
+        },
+        {
+          "day": 5,
+          "title": "Tigharghart et retour à Djanet",
+          "description": "Départ en 4x4 vers Tigharghart\nVisite de la gravure légendaire « Les vaches qui pleurent »\nPause déjeuner sur le site\nRetour à Djanet, marché local et artisanat traditionnel\nInstallation à l’auberge pour se doucher et se reposer",
+          "night": "Dernier dîner aux alentours de l’aéroport",
+          "image": "/images/desert/petro.webp"
+        }
+      ],
+      "gallery_urls": [
+        "/images/desert/guelta.webp",
+        "/images/desert/swim.webp",
+        "/images/desert/palms.webp",
+        "/images/desert/acacia.webp",
+        "/images/desert/petro.webp",
+        "/images/desert/group.webp"
+      ],
+      "cover_image": "/images/desert/guelta.webp",
+      "display_order": 2,
+      "is_published": true,
+      "facts": [
+        {
+          "label": "Transport",
+          "value": "4x4 et 2 h de marche"
+        },
+        {
+          "label": "Nuits",
+          "value": "Bivouac sous tente"
+        },
+        {
+          "label": "Vol",
+          "value": "Alger, Djanet inclus"
+        }
+      ],
+      "notice": null,
+      "included": [
+        "Billet d’avion Alger, Djanet, Alger",
+        "Tous les transferts",
+        "Transport en 4x4 tout-terrain",
+        "Hébergement en bivouac ou lodges selon le programme",
+        "Pension complète, cuisine locale préparée sur place",
+        "Guides locaux expérimentés pour chaque sortie",
+        "Sites naturels, culturels et historiques",
+        "Activités et animations authentiques"
+      ],
+      "packing": [
+        "Sac de couchage chaud (non fourni)",
+        "Lampe frontale et piles de rechange",
+        "Chaussures de marche confortables",
+        "Vêtements pour la chaleur du jour et la fraîcheur de la nuit",
+        "Chapeau, foulard, lunettes de soleil",
+        "Crème solaire et baume à lèvres",
+        "Petite pharmacie personnelle",
+        "Gourde ou bouteille réutilisable",
+        "Produits d’hygiène biodégradables",
+        "Appareil photo, batteries et cartes mémoire",
+        "Petit sac à dos pour les excursions"
+      ],
+      "faq": [
+        {
+          "q": "Comment se passent les nuits ?",
+          "a": "Vous dormez en bivouac sous tente, au cœur du désert saharien. Il fait froid après le coucher du soleil : prévoyez des vêtements chauds."
+        },
+        {
+          "q": "Dois-je apporter un sac de couchage ?",
+          "a": "Oui. Le matelas et les couvertures sont fournis, mais votre sac de couchage apporte plus de confort."
+        },
+        {
+          "q": "Quelle est la taille des groupes ?",
+          "a": "Les départs se font en petits groupes afin de garantir confort, sécurité et convivialité."
+        },
+        {
+          "q": "Quels vêtements prévoir ?",
+          "a": "Des habits légers pour la journée et plus chauds pour le soir (pull ou polaire). N’oubliez pas casquette ou chapeau, crème solaire et lunettes de soleil."
+        },
+        {
+          "q": "Comment sont organisés les repas ?",
+          "a": "Nos cuisiniers touaregs préparent chaque jour des repas variés et généreux, avec des spécialités locales."
+        },
+        {
+          "q": "Qu’en est-il de la sécurité ?",
+          "a": "Le circuit est encadré par des guides touaregs expérimentés, exclusivement dans des zones sécurisées."
+        },
+        {
+          "q": "Puis-je utiliser mon téléphone et avoir Internet ?",
+          "a": "La couverture réseau est limitée. Certaines zones ne disposent pas d’Internet."
+        },
+        {
+          "q": "Et pour les sanitaires ?",
+          "a": "En pleine nature, comme dans la plupart des expéditions. Merci de ne laisser aucune trace."
+        }
+      ],
+      "latitude": 25.41,
+      "longitude": 8.41
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "title": "Sefar",
+      "slug": "sefar",
+      "description": "Un trek sur le plateau du Tassili, parmi l’un des plus grands ensembles d’art rupestre au monde.\nDans cet univers minéral unique, les falaises monumentales, les passages secrets et les œuvres rupestres millénaires racontent l’histoire des premiers peuples du Sahara.\nUn voyage fascinant à travers le temps, où chaque roche semble garder le souvenir d’un monde disparu. L’un des sites les plus mystérieux et spectaculaires du désert algérien.",
+      "duration": "7 jours / 6 nuits",
+      "start_date": null,
+      "end_date": null,
+      "price_eur": null,
+      "price_dzd": null,
+      "difficulty": "expert",
+      "highlights": [
+        "Sefar Noir et Sefar Blanc",
+        "Vallée des cyprès millénaires",
+        "Falaises d’Idjabbaren",
+        "Fresques de Tin Tazrift"
+      ],
+      "itinerary": [
+        {
+          "day": 1,
+          "title": "Alger, Djanet, aux portes du Tassili",
+          "description": "Arrivée à Djanet et accueil par notre équipe locale\nTransfert vers le pied du Tassili n’Ajjer\nInstallation du bivouac et découverte des paysages sahariens\nPréparation de l’expédition avec l’équipe et les mules",
+          "night": "Nuit en bivouac au pied du Tassili",
+          "image": "/images/desert/caravan.webp"
+        },
+        {
+          "day": 2,
+          "title": "Plateau de Tamrit",
+          "description": "Ascension du plateau du Tassili n’Ajjer\nTraversée de paysages rocheux spectaculaires\nDécouverte de la vallée des cyprès millénaires\nVisite des gravures rupestres de Tin Zoumitek\nArrivée au plateau de Tamrit",
+          "night": "Nuit en bivouac à Tamrit",
+          "image": "/images/desert/trek.webp"
+        },
+        {
+          "day": 3,
+          "title": "Cap sur Sefar",
+          "description": "Randonnée à travers le plateau du Tassili n’Ajjer\nDépart vers le site mythique de Sefar\nL’un des plus grands ensembles d’art rupestre au monde\nExploration de Sefar Noir (Sefar Al-Aswad) et de ses gravures mystiques\nInstallation du camp sur site",
+          "night": "Nuit en bivouac à Sefar",
+          "image": "/images/desert/dawn.webp"
+        },
+        {
+          "day": 4,
+          "title": "Sefar Blanc, Tin Tazrift, Tiswar",
+          "description": "Découverte de Sefar Al-Abyad (Sefar Blanc) et de ses fresques rupestres\nExploration des sites de Tin Tazrift et Tin Tafriest\nRandonnée à travers des paysages sculptés par le temps\nArrivée à Tiswar et installation du camp",
+          "night": "Nuit en bivouac à Tiswar",
+          "image": "/images/desert/art.webp"
+        },
+        {
+          "day": 5,
+          "title": "De Tiswar à In Alaghadmen",
+          "description": "Départ de Tiswar et traversée du plateau\nMarche à travers des paysages vierges et sauvages\nDécouverte d’arches naturelles et de gravures isolées\nImmersion dans le silence total du désert\nArrivée et installation du camp à In Alaghadmen",
+          "night": "Nuit en bivouac en pleine nature",
+          "image": "/images/desert/dusk.webp"
+        },
+        {
+          "day": 6,
+          "title": "D’In Alaghadmen à Idjabbaren",
+          "description": "Trek à travers les grandes étendues du Tassili n’Ajjer\nArrivée à Idjabbaren et découverte de ses falaises impressionnantes\nExploration de sites d’art rupestre remarquablement conservés\nDerniers panoramas du plateau",
+          "night": "Dernière nuit en bivouac sur le plateau",
+          "image": "/images/desert/cliff.webp"
+        },
+        {
+          "day": 7,
+          "title": "Descente vers Djanet",
+          "description": "Descente du plateau vers la vallée du Wadi Agum\nPassage par le col d’Aqabat Idjabbaren\nTransfert en véhicule vers Djanet\nVisite du marché local et de la gravure « La Vache qui pleure »",
+          "night": "Dîner et transfert à l’aéroport",
+          "image": "/images/desert/petro.webp"
+        }
+      ],
+      "gallery_urls": [
+        "/images/desert/trek.webp",
+        "/images/desert/dawn.webp",
+        "/images/desert/art.webp",
+        "/images/desert/cliff.webp",
+        "/images/desert/dusk.webp",
+        "/images/desert/caravan.webp"
+      ],
+      "cover_image": "/images/desert/trek.webp",
+      "display_order": 3,
+      "is_published": true,
+      "facts": [
+        {
+          "label": "Vol",
+          "value": "Alger, Djanet inclus"
+        },
+        {
+          "label": "Marche",
+          "value": "20 à 30 km par jour"
+        },
+        {
+          "label": "Dénivelé",
+          "value": "Environ +700 m"
+        },
+        {
+          "label": "Bagages",
+          "value": "Portés par les mules"
+        },
+        {
+          "label": "Encadrement",
+          "value": "Guides touaregs locaux"
+        }
+      ],
+      "notice": "Réservé aux personnes en excellente condition physique, habituées aux efforts en milieu isolé.",
+      "included": [
+        "Billet d’avion Alger, Djanet, Alger",
+        "Assurance voyage",
+        "Tous les transferts entre l’aéroport et le désert",
+        "Transport en 4x4 et logistique de l’expédition",
+        "Encadrement par des guides touaregs locaux",
+        "Pension complète, repas préparés sur place",
+        "Bivouac au cœur du Tassili n’Ajjer",
+        "Animations et ambiance en soirée"
+      ],
+      "packing": [
+        "Chaussures de marche confortables",
+        "Vêtements chauds pour les nuits fraîches",
+        "Tenues légères et respirantes pour la journée",
+        "Chèche, foulard ou protection de tête (possible sur place)",
+        "Lunettes de soleil et crème solaire",
+        "Lampe frontale ou de poche, avec piles",
+        "Batterie externe",
+        "Gourde réutilisable",
+        "Sac à dos pour les excursions journalières",
+        "Sac de couchage (fortement recommandé)",
+        "Articles de toilette et serviette",
+        "Petite pharmacie personnelle",
+        "En option : appareil photo, petit coussin de voyage"
+      ],
+      "faq": [
+        {
+          "q": "Où dormons-nous ?",
+          "a": "En bivouac sous tente, au cœur du Tassili n’Ajjer, dans un cadre naturel exceptionnel sous les étoiles."
+        },
+        {
+          "q": "Faut-il apporter un sac de couchage ?",
+          "a": "Oui, recommandé. Matelas et couvertures sont fournis, mais le sac de couchage apporte plus de confort."
+        },
+        {
+          "q": "Comment sont les repas ?",
+          "a": "Des repas chauds, variés et généreux préparés par notre équipe locale touarègue."
+        },
+        {
+          "q": "Quel est le niveau du trek ?",
+          "a": "Difficile à très exigeant, réservé aux personnes en excellente condition physique, habituées à la marche en terrain isolé."
+        },
+        {
+          "q": "Y a-t-il du réseau ou Internet ?",
+          "a": "Non. Sefar est totalement hors réseau, une véritable déconnexion du monde."
+        },
+        {
+          "q": "Comment se passent les sanitaires ?",
+          "a": "En pleine nature, dans le respect total de l’environnement. Aucun impact laissé sur les sites."
+        },
+        {
+          "q": "Fait-il froid la nuit ?",
+          "a": "Oui, les températures chutent fortement après le coucher du soleil. Prévoir des vêtements chauds."
+        },
+        {
+          "q": "Peut-on prendre des photos ?",
+          "a": "Oui, sans flash et sans contact avec les peintures rupestres, qui sont strictement protégées."
+        },
+        {
+          "q": "Qu’est-ce qui rend Sefar unique ?",
+          "a": "C’est l’une des plus grandes galeries d’art rupestre au monde, accessible uniquement aux voyageurs prêts à vivre une aventure rare et hors du temps."
+        }
+      ],
+      "latitude": 24.687,
+      "longitude": 9.651
+    }
+  ],
+  "dynamic_sections": [
+    {
+      "id": "00000000-0000-4000-9000-000000000001",
+      "section_key": "our-story",
+      "title": "Chaque voyage a son rythme",
+      "nav_title": "Notre histoire",
+      "subtitle": "Notre nom rend hommage à la tradition musicale gnaoua, qui résonne dans les nuits du désert.",
+      "layout_type": "centered",
+      "background_image": null,
+      "is_visible": true,
+      "display_order": 1,
+      "content": {
+        "text": "Chez Gnaoua Tours, chaque voyage suit un rythme unique, celui des dunes qui ondulent sous le vent et des nuits qui scintillent sous les étoiles. Nous vous invitons à sentir la cadence des paysages, à vibrer au souffle des traditions et à vous perdre dans la magie des rencontres authentiques.\nNos sorties ne sont pas seulement des excursions : ce sont des expériences qui résonnent, des moments où le temps semble danser et où chaque pas raconte une histoire.",
+        "image": "/images/desert/group.webp"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-9000-000000000002",
+      "section_key": "why-choose-us",
+      "title": "Pourquoi partir avec nous",
+      "nav_title": "Pourquoi nous",
+      "subtitle": null,
+      "layout_type": "grid",
+      "background_image": null,
+      "is_visible": true,
+      "display_order": 2,
+      "content": {
+        "cards": [
+          {
+            "icon": "compass",
+            "title": "Guides touaregs",
+            "description": "Expérimentés et locaux, ils vous accompagnent sur tout le circuit."
+          },
+          {
+            "icon": "heart",
+            "title": "Groupes limités",
+            "description": "De petits départs, pour le confort, la sécurité et la convivialité."
+          },
+          {
+            "icon": "flame",
+            "title": "Cuisine fraîche sur feu",
+            "description": "Des repas variés préparés sur place par nos cuisiniers touaregs."
+          },
+          {
+            "icon": "star",
+            "title": "Sites majeurs et spots cachés",
+            "description": "Les lieux célèbres, et ceux que seuls les guides connaissent."
+          },
+          {
+            "icon": "shield",
+            "title": "Assistance sur place",
+            "description": "Une équipe locale qui encadre tout, dans des zones sécurisées."
+          },
+          {
+            "icon": "music",
+            "title": "Soirées musicales",
+            "description": "Musique et ambiance autour du feu, sous les étoiles."
+          }
+        ]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-9000-000000000003",
+      "section_key": "bivouac",
+      "title": "Le soir, autour du feu",
+      "nav_title": "Le bivouac",
+      "subtitle": "Nuits sous tente, cuisine sur feu et musique",
+      "layout_type": "text-right",
+      "background_image": null,
+      "is_visible": true,
+      "display_order": 6,
+      "content": {
+        "text": "Le soir, on dort sous tente, au cœur du désert. Matelas et couvertures sont fournis.\nLe matin, un petit-déjeuner simple et complet : pain, miel ou confiture, café, lait, beurre et fromage à tartiner.\nNos cuisiniers touaregs préparent ensuite des repas variés et généreux, entre spécialités locales et cuisine saharienne. Et au souk de Djanet, ne manquez pas la Maynama, une douceur très appréciée des habitants.",
+        "image": "/images/desert/tea.webp"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-9000-000000000004",
+      "section_key": "djanet",
+      "title": "Djanet, la porte du désert",
+      "nav_title": "Où c’est",
+      "subtitle": "Vol depuis Alger, puis tout commence ici.",
+      "layout_type": "map",
+      "background_image": null,
+      "is_visible": true,
+      "display_order": 3,
+      "content": {
+        "text": "Au cœur du Tassili n’Ajjer, Djanet vous ouvre les portes d’un Sahara vivant : dunes sculptées par le vent, arches de grès, art rupestre millénaire, cuisine touarègue et bivouacs sous les étoiles.\nImmense et mystérieux, le Tassili n’Ajjer est un véritable musée à ciel ouvert. Classé au patrimoine mondial de l’UNESCO, il abrite un trésor d’art rupestre préhistorique, d’anciens sentiers caravaniers et des paysages sculptés par des millénaires de vent et de sable.",
+        "image": "/images/desert/acacia.webp"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-9000-000000000005",
+      "section_key": "the-desert",
+      "title": "Le désert, en images",
+      "nav_title": "Galerie",
+      "subtitle": null,
+      "layout_type": "full-bleed",
+      "background_image": null,
+      "is_visible": true,
+      "display_order": 4,
+      "content": {
+        "text": "",
+        "images": [
+          "/images/desert/camels.webp",
+          "/images/desert/guelta.webp",
+          "/images/desert/man.webp",
+          "/images/desert/walker.webp",
+          "/images/desert/fire.webp",
+          "/images/desert/petro.webp",
+          "/images/desert/palms.webp",
+          "/images/desert/towers.webp",
+          "/images/desert/caravan.webp",
+          "/images/desert/dawn.webp",
+          "/images/desert/swim.webp",
+          "/images/desert/art.webp"
+        ],
+        "captions": [
+          "Caravane au coucher du soleil",
+          "Une guelta entre les falaises",
+          "Seul dans les dunes",
+          "La grande dune et son ombre",
+          "Le feu du soir",
+          "Gravure rupestre",
+          "Palmeraie au pied des falaises",
+          "Tours de grès rouge",
+          "Les dromadaires de l’expédition",
+          "Fin du jour sur le plateau",
+          "Baignade dans la guelta",
+          "Peintures rupestres"
+        ]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-9000-000000000006",
+      "section_key": "testimonials",
+      "title": "Ils en parlent encore",
+      "nav_title": "Avis",
+      "subtitle": null,
+      "layout_type": "text-left",
+      "background_image": null,
+      "is_visible": true,
+      "display_order": 5,
+      "content": {
+        "quotes": [
+          {
+            "name": "Marie Laurent",
+            "location": "Paris, France",
+            "text": "L’expérience de voyage la plus extraordinaire de ma vie. Le silence du désert, la gentillesse de nos guides, les nuits étoilées : inoubliable.",
+            "rating": 5
+          },
+          {
+            "name": "Thomas Müller",
+            "location": "Berlin, Allemagne",
+            "text": "Gnaoua Tours a dépassé toutes mes attentes. Le Tadrart Rouge donne l’impression d’être sur une autre planète. Professionnel, authentique et magique.",
+            "rating": 5
+          },
+          {
+            "name": "Sarah Chen",
+            "location": "Londres, Royaume-Uni",
+            "text": "J’ai beaucoup voyagé mais rien n’égale cela. Le désert a le pouvoir de réinitialiser l’âme. Merci, Gnaoua Tours, pour ce voyage incroyable.",
+            "rating": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-9000-000000000007",
+      "section_key": "faq",
+      "title": "Avant de partir",
+      "nav_title": "Questions",
+      "subtitle": null,
+      "layout_type": "faq",
+      "background_image": null,
+      "is_visible": true,
+      "display_order": 7,
+      "content": {
+        "items": [
+          {
+            "q": "Comment se passent les nuits ?",
+            "a": "Vous dormez en bivouac sous tente, au cœur du désert saharien. Il fait froid après le coucher du soleil : prévoyez des vêtements chauds."
+          },
+          {
+            "q": "Dois-je apporter un sac de couchage ?",
+            "a": "Oui. Le matelas et les couvertures sont fournis, mais votre sac de couchage apporte plus de confort."
+          },
+          {
+            "q": "Quelle est la taille des groupes ?",
+            "a": "Les départs se font en petits groupes afin de garantir confort, sécurité et convivialité."
+          },
+          {
+            "q": "Comment sont organisés les repas ?",
+            "a": "Nos cuisiniers touaregs préparent chaque jour des repas variés et généreux, avec des spécialités locales."
+          },
+          {
+            "q": "Qu’en est-il de la sécurité ?",
+            "a": "Le circuit est encadré par des guides touaregs expérimentés, exclusivement dans des zones sécurisées."
+          },
+          {
+            "q": "Puis-je avoir du réseau et Internet ?",
+            "a": "La couverture est limitée dans la Tadrart et à Ihrir. Sefar est totalement hors réseau."
+          },
+          {
+            "q": "Et pour les sanitaires ?",
+            "a": "En pleine nature, comme dans la plupart des expéditions. Merci de ne laisser aucune trace."
+          },
+          {
+            "q": "Quels vêtements prévoir ?",
+            "a": "Des habits légers pour la journée et plus chauds pour le soir (pull ou polaire). N’oubliez pas casquette ou chapeau, crème solaire et lunettes de soleil."
+          }
+        ]
+      }
+    }
+  ],
+  "site_settings": {
+    "site_name": "Gnaoua Tours",
+    "site_logo": "/images/desert/logol.png",
+    "contact_phone": "+213 796 65 52 62",
+    "contact_email": null,
+    "address": "Alger et Djanet, Algérie",
+    "whatsapp_number": "213796655262",
+    "instagram_url": "https://www.instagram.com/gnaoua_tours",
+    "departure_city": "Alger"
+  }
+}
