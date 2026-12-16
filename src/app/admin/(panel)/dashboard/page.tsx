@@ -168,7 +168,7 @@ export default async function DashboardPage() {
           bodyClassName="p-0"
         >
           {open.length === 0 ? (
-            <EmptyState icon={Inbox} title="Rien à traiter" className="m-5 border-0 bg-transparent py-8">
+            <EmptyState icon={<Inbox className="size-5" />} title="Rien à traiter" className="m-5 border-0 bg-transparent py-8">
               Les demandes envoyées depuis le site arrivent ici, et sur WhatsApp.
             </EmptyState>
           ) : (

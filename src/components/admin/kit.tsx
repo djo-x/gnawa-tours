@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { isValidElement, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -222,22 +222,24 @@ export function LiveBadge({ live, on = "En ligne", off = "Brouillon" }: { live: 
 /* ----------------------------------------------------------------- empty */
 
 export function EmptyState({
-  icon: Icon,
+  icon,
   title,
   children,
   action,
   className,
 }: {
-  icon: LucideIcon;
+  /** A component (from client files) or an icon already drawn, like <Inbox /> (from server pages). */
+  icon: LucideIcon | React.ReactElement;
   title: string;
   children?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
 }) {
+  const Icon = isValidElement(icon) ? null : (icon as LucideIcon);
   return (
     <div className={cn("flex flex-col items-center justify-center rounded-xl border border-dashed bg-card/60 px-6 py-12 text-center", className)}>
       <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-        <Icon className="size-5" />
+        {Icon ? <Icon className="size-5" /> : (icon as React.ReactElement)}
       </div>
       <p className="font-medium">{title}</p>
       {children ? <p className="mt-1 max-w-sm text-sm text-muted-foreground">{children}</p> : null}
