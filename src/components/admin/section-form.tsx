@@ -430,7 +430,7 @@ function SectionForm({ section, kind }: { section: DynamicSection | null; kind: 
         ) : null}
 
         {f.kind === "reviews" ? (
-          <Panel title="Avis" description="Un avis s’affiche à la fois. Le visiteur passe de l’un à l’autre en cliquant sur les noms." bodyClassName="space-y-3">
+          <Panel title="Avis" description="Tous les avis s’affichent côte à côte, trois à la fois sur ordinateur. Un avis long est coupé avec « Lire la suite » : vous pouvez coller le texte complet." bodyClassName="space-y-3">
             {f.quotes.length === 0 ? <Hint>Aucun avis : la section ne s’affiche pas.</Hint> : null}
             {f.quotes.map((q, i) => (
               <div key={i} className="space-y-2 rounded-lg border p-3">
@@ -444,7 +444,7 @@ function SectionForm({ section, kind }: { section: DynamicSection | null; kind: 
                   />
                   <Input
                     value={q.location}
-                    placeholder="Ville, pays"
+                    placeholder="Ville ou séjour"
                     aria-label={`Ville ${i + 1}`}
                     className="max-w-[12rem]"
                     onChange={(e) => set("quotes", f.quotes.map((x, j) => (j === i ? { ...x, location: e.target.value } : x)))}

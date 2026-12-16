@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Section, homeLinks } from "@/components/site/parts";
 import type { DynamicSection } from "@/types/section";
 import type { SiteSettings } from "@/lib/content";
@@ -37,23 +37,63 @@ describe("dynamic sections", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows one review at a time, chosen by name", () => {
+  it("lists every review in full, with its name, and French spacing", () => {
     const s = section({
       layout_type: "text-left",
       content: {
         quotes: [
-          { name: "Marie", location: "Paris", text: "Inoubliable.", rating: 5 },
+          { name: "Marie", location: "Paris", text: "Inoubliable !", rating: 5 },
           { name: "Thomas", location: "Berlin", text: "Magique.", rating: 4 },
         ],
       },
     });
     render(<Section s={s} programs={[]} settings={settings} />);
-    const thomas = screen.getByRole("button", { name: /Thomas/ });
-    expect(thomas).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(thomas);
-    expect(thomas).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Magique.").closest("figure")).toHaveClass("on");
-    expect(screen.getByText("Inoubliable.").closest("figure")).not.toHaveClass("on");
+    const list = screen.getByRole("list", { name: "Avis de nos voyageurs" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0].querySelector("blockquote")?.textContent).toBe("Inoubliable\u202f!");
+    expect(within(items[1]).getByText("Thomas")).toBeInTheDocument();
+    expect(within(items[1]).getByRole("img", { name: "4 sur 5" })).toBeInTheDocument();
+  });
+
+  it("offers Lire la suite only when a review is cut, and opens it in place", () => {
+    const callbacks: (() => void)[] = [];
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(cb: () => void) {
+        callbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const s = section({
+        layout_type: "text-left",
+        content: {
+          quotes: [
+            { name: "Justine", location: "", text: "Très long.", rating: 5 },
+            { name: "Nassim", location: "", text: "Court.", rating: 5 },
+          ],
+        },
+      });
+      const { container } = render(<Section s={s} programs={[]} settings={settings} />);
+      const [long, short] = Array.from(container.querySelectorAll<HTMLElement>(".rv blockquote"));
+      // jsdom has no layout: the first text is taller than its box, the second fits.
+      Object.defineProperty(long, "scrollHeight", { configurable: true, value: 400 });
+      Object.defineProperty(long, "clientHeight", { configurable: true, value: 200 });
+      Object.defineProperty(short, "scrollHeight", { configurable: true, value: 100 });
+      Object.defineProperty(short, "clientHeight", { configurable: true, value: 100 });
+      act(() => callbacks.forEach((cb) => cb()));
+
+      const more = screen.getAllByRole("button", { name: "Lire la suite" });
+      expect(more).toHaveLength(1);
+      fireEvent.click(more[0]);
+      expect(long).toHaveClass("open");
+      expect(screen.getByRole("button", { name: "Réduire" })).toHaveAttribute("aria-expanded", "true");
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
   });
 
   it("renders text beside a large image when there are no quotes", () => {
