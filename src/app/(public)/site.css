@@ -256,3 +256,17 @@ body:has(.site)::before,body:has(.site)::after{content:none;display:none}
 .site .music:hover{background:var(--dune)}.site .music[aria-pressed=true]{background:var(--brass);color:var(--deep)}
 @media(max-width:900px){.site.on-trip .music{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 .site.no-bar .bar{display:none}
+
+/* ---------- privacy page ---------- */
+.site .priv{background:var(--sable);min-height:100svh;padding-block:clamp(40px,6vw,90px) var(--s)}
+.site .priv .wrap{max-width:760px}
+.site .priv h1{font-size:clamp(42px,5.4vw,80px);margin:24px 0 8px}
+.site .priv h2{font-size:clamp(26px,2.3vw,34px);margin:52px 0 14px}
+.site .priv p,.site .priv li{max-width:68ch}
+.site .priv p+p{margin-top:14px}
+.site .priv ul{padding-left:1.2em;margin-top:12px;display:grid;gap:8px}
+.site .priv a{color:var(--rust);text-underline-offset:4px}
+.site .priv .upd{font-size:16px;opacity:.75}
+.site .priv .opt{margin-top:22px;padding:22px;border-left:2px solid var(--rust);background:rgba(255,255,255,.45);display:grid;gap:16px;justify-items:start}
+.site .priv .opt .btn{min-height:48px;padding:10px 24px}
+.site .foot .legal a{display:inline;padding:0}

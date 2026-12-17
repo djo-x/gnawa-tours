@@ -24,6 +24,9 @@ function fill(name = "Amina", phone = "0550 12 34 56") {
   fireEvent.change(screen.getByLabelText("Téléphone"), { target: { value: phone } });
 }
 
+// Booking calls only: the statistics tracker also uses fetch when sendBeacon is missing.
+const bookingCalls = () => fetchMock.mock.calls.filter(([url]) => url === "/api/bookings");
+
 const submit = () => fireEvent.click(screen.getByRole("button", { name: /Continuer sur WhatsApp/ }));
 
 describe("BookingForm", () => {
@@ -64,7 +67,7 @@ describe("BookingForm", () => {
     fireEvent.change(name, { target: { value: "Am" } });
     expect(screen.getByRole("alert")).toHaveTextContent("");
     expect(name).not.toHaveAttribute("aria-invalid");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(bookingCalls()).toHaveLength(0);
     expect(openMock).not.toHaveBeenCalled();
   });
 
@@ -82,8 +85,8 @@ describe("BookingForm", () => {
     fireEvent.change(screen.getByLabelText("Quand, à peu près ?"), { target: { value: "Fin février" } });
     submit();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    expect(bookingCalls()).toHaveLength(1);
+    const [url, init] = bookingCalls()[0];
     expect(url).toBe("/api/bookings");
     expect(init.keepalive).toBe(true);
     expect(JSON.parse(init.body)).toEqual(

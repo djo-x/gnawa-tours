@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  BarChart3,
   ExternalLink,
   Images,
   Inbox,
@@ -24,6 +25,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon; hint: string };
 const NAV: NavItem[] = [
   { href: "/admin/dashboard", label: "Tableau de bord", icon: LayoutDashboard, hint: "Vue d’ensemble" },
   { href: "/admin/bookings", label: "Réservations", icon: Inbox, hint: "Demandes reçues" },
+  { href: "/admin/analytics", label: "Statistiques", icon: BarChart3, hint: "Visiteurs et clics" },
   { href: "/admin/programs", label: "Voyages", icon: Map, hint: "Pages des voyages" },
   { href: "/admin/sections", label: "Page d’accueil", icon: PanelsTopLeft, hint: "Bandeau et sections" },
   { href: "/admin/media", label: "Photos et fichiers", icon: Images, hint: "Médiathèque" },

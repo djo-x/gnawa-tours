@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { trackEvent } from "@/lib/track";
 import {
   buildWhatsAppMessage,
   validateBooking,
@@ -88,6 +89,14 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
   const phoneRef = useRef<HTMLInputElement>(null);
   const honeyRef = useRef<HTMLInputElement>(null);
   const readyRef = useRef<HTMLHeadingElement>(null);
+  const started = useRef(false);
+
+  // Counted once: the visitor began filling the form (for the booking funnel in the admin).
+  const onStart = () => {
+    if (started.current) return;
+    started.current = true;
+    trackEvent("booking_start");
+  };
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -116,6 +125,7 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
       website: honeyRef.current?.value || "",
     });
     openWhatsApp(url);
+    trackEvent("booking_submit");
     setReady({ text, url });
     requestAnimationFrame(() => readyRef.current?.focus());
   };
@@ -140,7 +150,7 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form onSubmit={onSubmit} onFocus={onStart} noValidate>
       <label className="full" htmlFor="f-p">
         Quel voyage ?
         <select id="f-p" name="program_id" value={programId} onChange={(e) => setProgramId(e.target.value)}>

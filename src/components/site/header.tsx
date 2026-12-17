@@ -96,7 +96,7 @@ export function Header({ siteName, logo, brandHref, links, bookHref, tripLinks }
             ))}
           </nav>
         ) : null}
-        <a className="btn res" href={bookHref}>
+        <a className="btn res" href={bookHref} data-track="book_nav">
           Réserver
         </a>
         <button
@@ -121,7 +121,7 @@ export function Header({ siteName, logo, brandHref, links, bookHref, tripLinks }
             {l.label}
           </a>
         ))}
-        <a className="btn" href={bookHref} onClick={close}>
+        <a className="btn" href={bookHref} onClick={close} data-track="book_menu">
           Réserver
         </a>
       </nav>

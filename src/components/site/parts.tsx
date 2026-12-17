@@ -427,7 +427,7 @@ export function Night({
             </div>
           </div>
           <p className="legal">
-            © {new Date().getFullYear()} {settings.site_name}
+            © {new Date().getFullYear()} {settings.site_name} · <Link href="/confidentialite">Confidentialité</Link>
           </p>
         </div>
       </footer>

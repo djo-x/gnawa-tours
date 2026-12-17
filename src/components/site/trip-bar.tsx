@@ -20,7 +20,7 @@ export function TripBar({ price, duration }: { price: string; duration: string }
         <br />
         {duration}
       </span>
-      <a className="btn" href="#reserver">
+      <a className="btn" href="#reserver" data-track="book_tripbar">
         Demander
       </a>
     </div>
