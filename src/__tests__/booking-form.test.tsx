@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { BookingForm } from "@/components/site/booking-form";
 
 const programs = [
-  { id: "00000000-0000-4000-8000-000000000001", title: "Tadrart Rouge", duration: "6 jours / 5 nuits" },
+  { id: "00000000-0000-4000-8000-000000000001", title: "Tadrart Rouge", duration: "8 jours / 7 nuits", dates: "24 – 31 janv. 2027" },
   { id: "00000000-0000-4000-8000-000000000002", title: "Ihrir", duration: "5 jours / 4 nuits" },
 ];
 
@@ -99,11 +99,26 @@ describe("BookingForm", () => {
     expect(waUrl.startsWith("https://wa.me/213796655262?text=")).toBe(true);
     const text = decodeURIComponent(waUrl.split("text=")[1]);
     expect(text).toBe(
-      "Bonjour Gnaoua Tours !\nJe suis Amina.\nVoyage : Tadrart Rouge, 6 jours / 5 nuits\nVoyageurs : 2\nPériode : Fin février\nTéléphone : 0550 12 34 56"
+      "Bonjour Gnaoua Tours !\nJe suis Amina.\nVoyage : Tadrart Rouge, 8 jours / 7 nuits\nVoyageurs : 2\nPériode : Fin février\nTéléphone : 0550 12 34 56"
     );
 
     expect(screen.getByText("Votre message est prêt")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Ouvrir WhatsApp/ })).toHaveAttribute("href", waUrl);
+  });
+
+  it("uses the trip's departure as the period when it is left empty", () => {
+    setup(programs[0].id);
+    const when = screen.getByLabelText("Quand, à peu près ?");
+    expect(when).toHaveAttribute("placeholder", "24 – 31 janv. 2027");
+    fill();
+    submit();
+    expect(JSON.parse(bookingCalls()[0][1].body).message).toBe("24 – 31 janv. 2027");
+    expect(decodeURIComponent((openMock.mock.calls[0][0] as string).split("text=")[1])).toContain("Période : 24 – 31 janv. 2027");
+  });
+
+  it("keeps Fin février as the hint for a trip without dates", () => {
+    setup(programs[1].id);
+    expect(screen.getByLabelText("Quand, à peu près ?")).toHaveAttribute("placeholder", "Fin février");
   });
 
   it("still opens WhatsApp when saving fails", () => {

@@ -43,23 +43,69 @@ export function priceValue(
   return { value, currency: region === "DZ" ? "DZD" : "EUR" };
 }
 
-function formatDay(iso: string): string {
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+/** True when the price for this region is set (formatPrice would not say "sur demande"). */
+export function hasPrice(p: Pick<Program, "price_eur" | "price_dzd">, region: Region): boolean {
+  return priceValue(p, region) !== null;
 }
 
-/** "12 févr. 2027 au 17 févr. 2027", or "Dates sur demande" without a start date. */
+/** An ISO "YYYY-MM-DD" as a UTC date, or null when it is not one. */
+function toDay(iso: string | null | undefined): Date | null {
+  if (!iso) return null;
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+const fmt = (d: Date, withYear: boolean, withMonth = true) =>
+  d.toLocaleDateString("fr-FR", {
+    day: "numeric",
+    ...(withMonth ? { month: "short" } : {}),
+    ...(withYear ? { year: "numeric" } : {}),
+    timeZone: "UTC",
+  });
+
+/**
+ * "24 – 31 janv. 2027", "28 janv. – 3 févr. 2027", "28 déc. 2026 – 3 janv. 2027",
+ * or "Dates sur demande" without a start date.
+ */
 export function formatDates(p: Pick<Program, "start_date" | "end_date">): string {
-  if (!p.start_date) return "Dates sur demande";
-  return p.end_date
-    ? `${formatDay(p.start_date)} au ${formatDay(p.end_date)}`
-    : formatDay(p.start_date);
+  const start = toDay(p.start_date);
+  if (!start) return p.start_date || "Dates sur demande";
+  const end = toDay(p.end_date);
+  if (!end || end.getTime() <= start.getTime()) return fmt(start, true);
+  const sameYear = start.getUTCFullYear() === end.getUTCFullYear();
+  const sameMonth = sameYear && start.getUTCMonth() === end.getUTCMonth();
+  return `${fmt(start, !sameYear, !sameMonth)} – ${fmt(end, true)}`;
+}
+
+/** "8 jours / 7 nuits" from the dates, or null when they don't give a length. */
+export function durationFromDates(p: Pick<Program, "start_date" | "end_date">): string | null {
+  const start = toDay(p.start_date);
+  const end = toDay(p.end_date);
+  if (!start || !end || end.getTime() < start.getTime()) return null;
+  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  if (days === 1) return "1 jour";
+  const nights = days - 1;
+  return `${days} jours / ${nights} ${nights === 1 ? "nuit" : "nuits"}`;
+}
+
+/** Today as "YYYY-MM-DD" in Algeria and France (UTC+1, close enough for a departure day). */
+export function todayIso(now = new Date()): string {
+  return new Date(now.getTime() + 3_600_000).toISOString().slice(0, 10);
+}
+
+/**
+ * The trip as the public site shows it: a departure that has passed is dropped
+ * ("Dates sur demande"), and upcoming dates set the duration so the two always agree.
+ */
+export function publicProgram<T extends Pick<Program, "start_date" | "end_date" | "duration">>(
+  p: T,
+  today = todayIso()
+): T {
+  if (p.start_date && p.start_date.slice(0, 10) < today) {
+    return { ...p, start_date: null, end_date: null };
+  }
+  const derived = durationFromDates(p);
+  return derived ? { ...p, duration: derived } : p;
 }
 
 export function lines(text: string | null | undefined): string[] {

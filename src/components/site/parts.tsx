@@ -8,6 +8,7 @@ import {
   LEVEL,
   formatDates,
   formatPrice,
+  hasPrice,
   leadLine,
   lines,
   whatsappUrl,
@@ -181,10 +182,14 @@ export function TripCard({ p, region }: { p: Program; region: Region }) {
         <h3>{p.title}</h3>
         <p>{leadLine(p.description)}</p>
         <div className="meta">
-          <span>{p.duration}</span>
-          <span>{LEVEL[p.difficulty]}</span>
-          {p.start_date ? <span>{formatDates(p)}</span> : null}
-          <span>{formatPrice(p, region)}</span>
+          <span className="when">{formatDates(p)}</span>
+          <span>
+            {p.duration} · {LEVEL[p.difficulty]}
+          </span>
+          <span className="cost">
+            <b>{formatPrice(p, region)}</b>
+            {hasPrice(p, region) ? " par personne" : null}
+          </span>
         </div>
         <span className="ln">Découvrir ce voyage</span>
       </div>
@@ -379,7 +384,12 @@ export function Night({
             <p>Répondez à ces quelques questions. Votre message WhatsApp s’écrit tout seul, il ne reste qu’à l’envoyer.</p>
           </div>
           <BookingForm
-            programs={programs.map((p) => ({ id: p.id, title: p.title, duration: p.duration }))}
+            programs={programs.map((p) => ({
+              id: p.id,
+              title: p.title,
+              duration: p.duration,
+              dates: p.start_date ? formatDates(p) : null,
+            }))}
             selectedId={selectedId}
             siteName={settings.site_name}
             whatsappNumber={settings.whatsapp_number}

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState, LiveBadge, Toggle, useConfirm } from "@/components/admin/kit";
 import { deleteProgram, duplicateProgram, moveProgram, toggleProgramPublished } from "@/app/admin/actions/programs";
-import { LEVEL, formatDates, formatPrice } from "@/lib/site";
+import { LEVEL, formatDates, formatPrice, todayIso } from "@/lib/site";
 import type { Difficulty } from "@/types/program";
 
 export type ProgramListItem = {
@@ -69,6 +69,8 @@ export function ProgramsList({ programs }: { programs: ProgramListItem[] }) {
     );
   }
 
+  const today = todayIso();
+
   return (
     <>
       <ol className="overflow-hidden rounded-xl border bg-card">
@@ -121,6 +123,9 @@ export function ProgramsList({ programs }: { programs: ProgramListItem[] }) {
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                     {price} · {formatDates(p)}
+                    {p.start_date && p.start_date.slice(0, 10) < today ? (
+                      <span className="text-amber-700"> · départ passé</span>
+                    ) : null}
                   </span>
                 </span>
               </Link>

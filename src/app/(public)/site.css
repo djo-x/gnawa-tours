@@ -79,7 +79,7 @@ body:has(.site)::before,body:has(.site)::after{content:none;display:none}
 .site .trip-c>div{padding:clamp(24px,2.6vw,46px);width:min(100%,500px)}
 .site .trip-c h3{font-size:clamp(42px,4.2vw,78px);line-height:.96;letter-spacing:-.035em}
 .site .trip-c p{margin:16px 0 14px;max-width:36ch;min-height:3.4em}
-.site .trip-c .meta{display:flex;flex-wrap:wrap;gap:2px 22px;margin-bottom:10px;font-weight:550}
+.site .trip-c .meta{display:grid;gap:3px;margin-bottom:12px}.site .trip-c .meta .when{font-weight:600}.site .trip-c .meta .cost{margin-top:8px;opacity:.88}.site .trip-c .meta .cost b{font:400 clamp(24px,1.9vw,30px)/1.1 var(--disp);opacity:1;margin-right:2px}
 @media(hover:hover) and (min-width:1000px){.site .trip-c:hover,.site .trip-c:focus-visible{flex-grow:1.75}}
 .site .centered{background:linear-gradient(#b9c4c6,#c9d0cf 55%,#cfd3ce);padding-top:var(--s);position:relative}
 .site .centered .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:30px clamp(40px,8vw,150px)}
@@ -199,7 +199,7 @@ body:has(.site)::before,body:has(.site)::after{content:none;display:none}
 .site .facts div{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-top:1px solid rgba(255,255,255,.28)}
 .site .facts dd{font-weight:600;text-align:right}
 .site .pr{font:400 clamp(30px,2.6vw,42px)/1.1 var(--disp)}
-.site .pr+p{margin:6px 0 22px}
+.site .pr{margin-bottom:22px}.site .pr small{display:block;margin-top:6px;font-family:var(--font-albert),"Segoe UI",sans-serif;font-size:16px;line-height:1.4;font-weight:500;letter-spacing:0;opacity:.85}
 .site .facts{margin-bottom:26px}
 .site .hl{display:flex;flex-wrap:wrap;gap:8px 34px;margin-top:30px}
 .site .hl li{font:400 22px/1.3 var(--disp);color:var(--brass)}
@@ -256,6 +256,7 @@ body:has(.site)::before,body:has(.site)::after{content:none;display:none}
 .site .music:hover{background:var(--dune)}.site .music[aria-pressed=true]{background:var(--brass);color:var(--deep)}
 @media(max-width:900px){.site.on-trip .music{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 .site.no-bar .bar{display:none}
+.site .bar small{font-size:14px;opacity:.8}
 
 /* ---------- privacy page ---------- */
 .site .priv{background:var(--sable);min-height:100svh;padding-block:clamp(40px,6vw,90px) var(--s)}

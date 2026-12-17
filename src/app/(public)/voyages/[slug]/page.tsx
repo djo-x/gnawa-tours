@@ -9,6 +9,7 @@ import {
   absoluteUrl,
   formatDates,
   formatPrice,
+  hasPrice,
   leadLine,
   lines,
   priceValue,
@@ -65,6 +66,7 @@ export default async function TripPage({ params }: Params) {
   const hasDuo = p.included.length > 0 || p.packing.length > 0;
   const hasLower = p.gallery_urls.length > 0 || hasDuo || p.faq.length > 0;
   const price = formatPrice(p, region);
+  const dates = formatDates(p);
   const links = homeLinks(sections, "/");
 
   const tripLinks: NavLink[] = [
@@ -104,7 +106,6 @@ export default async function TripPage({ params }: Params) {
             price: offer.value,
             priceCurrency: offer.currency,
             url: absoluteUrl(tripPath(p.slug)),
-            ...(p.start_date ? { validFrom: p.start_date } : {}),
           },
         }
       : {}),
@@ -154,9 +155,15 @@ export default async function TripPage({ params }: Params) {
               ) : null}
             </div>
             <div>
-              <p className="pr">{price}</p>
-              <p>{formatDates(p)}</p>
+              <p className="pr">
+                {price}
+                {hasPrice(p, region) ? <small>par personne</small> : null}
+              </p>
               <dl className="facts">
+                <div>
+                  <dt>Départ</dt>
+                  <dd>{dates}</dd>
+                </div>
                 <div>
                   <dt>Durée</dt>
                   <dd>{p.duration}</dd>
@@ -274,7 +281,7 @@ export default async function TripPage({ params }: Params) {
         ) : null}
       </main>
       <Night programs={programs} settings={settings} agencyLinks={links.slice(1)} selectedId={p.id} />
-      <TripBar price={price} duration={p.duration} />
+      <TripBar price={price} perPerson={hasPrice(p, region)} when={p.start_date ? dates : p.duration} />
     </>
   );
 }

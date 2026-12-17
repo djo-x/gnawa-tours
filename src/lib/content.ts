@@ -6,6 +6,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import defaults from "@/lib/default-content.json";
 import type { FaqItem, ItineraryDay, Program, ProgramFact } from "@/types/program";
 import type { DynamicSection, HeroSettings, LayoutType } from "@/types/section";
+import { publicProgram } from "@/lib/site";
 
 export interface SiteSettings {
   site_name: string;
@@ -203,7 +204,8 @@ function defaultContent(): SiteContent {
     programs: defaults.programs
       .map((p) => normalizeProgram(p as unknown as Record<string, unknown>))
       .filter((p) => p.is_published)
-      .sort((a, b) => a.display_order - b.display_order),
+      .sort((a, b) => a.display_order - b.display_order)
+      .map((p) => publicProgram(p)),
     sections: defaults.dynamic_sections
       .map((s) => normalizeSection(s as unknown as Record<string, unknown>))
       .filter((s) => s.is_visible)
@@ -243,7 +245,9 @@ export const getSiteContent = cache(async (): Promise<SiteContent> => {
 
   return {
     hero: normalizeHero((heroRes?.data as Record<string, unknown> | null) ?? null),
-    programs: ((programsRes?.data as Record<string, unknown>[] | null) ?? []).map(normalizeProgram),
+    programs: ((programsRes?.data as Record<string, unknown>[] | null) ?? []).map((row) =>
+      publicProgram(normalizeProgram(row))
+    ),
     sections: ((sectionsRes?.data as Record<string, unknown>[] | null) ?? []).map(normalizeSection),
     settings: normalizeSettings(map),
   };

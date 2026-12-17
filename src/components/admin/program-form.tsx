@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createProgram, updateProgram } from "@/app/admin/actions/programs";
 import type { Difficulty, Program } from "@/types/program";
 import type { ProgramInput } from "@/lib/program-schema";
-import { LEVEL, slugify } from "@/lib/site";
+import { LEVEL, durationFromDates, slugify } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Field, Hint, LiveBadge, PageHeader, Panel, SaveBar, Switch, useConfirm, useLeaveWarning } from "@/components/admin/kit";
 import { ImageField, ImageList, MoveButtons, RemoveButton, StringList, move } from "@/components/admin/fields";
@@ -138,6 +138,14 @@ export function ProgramEditor({ program }: { program: Program | null }) {
   useLeaveWarning(dirty);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((prev) => ({ ...prev, [k]: v }));
+  // Changing a date rewrites the duration, so "6 jours" never sits next to 8 days of dates.
+  const setDate = (k: "start_date" | "end_date", v: string) =>
+    setF((prev) => {
+      const next = { ...prev, [k]: v };
+      const derived = durationFromDates(next);
+      return derived ? { ...next, duration: derived } : next;
+    });
+  const datesDuration = durationFromDates(f);
   const setDay = (i: number, patch: Partial<Day>) =>
     setF((prev) => ({ ...prev, itinerary: prev.itinerary.map((d, j) => (j === i ? { ...d, ...patch } : d)) }));
 
@@ -265,7 +273,17 @@ export function ProgramEditor({ program }: { program: Program | null }) {
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Durée" htmlFor="duration">
+              <Field
+                label="Durée"
+                htmlFor="duration"
+                hint={
+                  datesDuration
+                    ? datesDuration === f.duration.trim()
+                      ? "Calculée à partir des dates de départ et de retour."
+                      : <span className="text-amber-700">Les dates donnent {datesDuration}. Tant que les dates sont à venir, c’est ce qui s’affiche sur le site. <button type="button" className="underline" onClick={() => set("duration", datesDuration)}>Utiliser {datesDuration}</button></span>
+                    : undefined
+                }
+              >
                 <Input id="duration" required value={f.duration} placeholder="6 jours / 5 nuits" onChange={(e) => set("duration", e.target.value)} />
               </Field>
               <Field label="Niveau" htmlFor="difficulty">
@@ -320,7 +338,7 @@ export function ProgramEditor({ program }: { program: Program | null }) {
             </Field>
           </Panel>
 
-          <Panel id="prix" title="Prix et dates" description="Laissez vide pour afficher « Prix sur demande » ou « Dates sur demande ».">
+          <Panel id="prix" title="Prix et dates" description="Prix par personne. Laissez vide pour afficher « Prix sur demande » ou « Dates sur demande ». Une fois la date de départ passée, le site affiche « Dates sur demande » jusqu’à la prochaine.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Prix en euros" htmlFor="price_eur" hint="Montré aux visiteurs hors d’Algérie.">
                 <div className="relative">
@@ -335,10 +353,10 @@ export function ProgramEditor({ program }: { program: Program | null }) {
                 </div>
               </Field>
               <Field label="Date de départ" htmlFor="start_date">
-                <Input id="start_date" type="date" value={f.start_date} onChange={(e) => set("start_date", e.target.value)} />
+                <Input id="start_date" type="date" value={f.start_date} onChange={(e) => setDate("start_date", e.target.value)} />
               </Field>
               <Field label="Date de retour" htmlFor="end_date">
-                <Input id="end_date" type="date" min={f.start_date || undefined} value={f.end_date} onChange={(e) => set("end_date", e.target.value)} />
+                <Input id="end_date" type="date" min={f.start_date || undefined} value={f.end_date} onChange={(e) => setDate("end_date", e.target.value)} />
               </Field>
             </div>
           </Panel>

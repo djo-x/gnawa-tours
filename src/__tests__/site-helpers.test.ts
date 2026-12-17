@@ -3,7 +3,10 @@
  */
 import {
   buildWhatsAppMessage,
+  durationFromDates,
   formatDates,
+  publicProgram,
+  todayIso,
   formatPrice,
   leadLine,
   slugify,
@@ -92,9 +95,35 @@ describe("price and date fallbacks", () => {
     expect(formatDates({ start_date: null, end_date: "2027-02-20" })).toBe("Dates sur demande");
   });
 
-  it("formats a date range in French", () => {
-    expect(formatDates({ start_date: "2027-02-14", end_date: "2027-02-20" })).toBe("14 févr. 2027 au 20 févr. 2027");
-    expect(formatDates({ start_date: "2027-02-14", end_date: null })).toBe("14 févr. 2027");
+  it("formats a date range in French without repeating the month or year", () => {
+    expect(nbsp(formatDates({ start_date: "2027-01-24", end_date: "2027-01-31" }))).toBe("24 – 31 janv. 2027");
+    expect(nbsp(formatDates({ start_date: "2027-01-28", end_date: "2027-02-03" }))).toBe("28 janv. – 3 févr. 2027");
+    expect(nbsp(formatDates({ start_date: "2026-12-28", end_date: "2027-01-03" }))).toBe("28 déc. 2026 – 3 janv. 2027");
+    expect(nbsp(formatDates({ start_date: "2027-02-14", end_date: null }))).toBe("14 févr. 2027");
+    expect(nbsp(formatDates({ start_date: "2027-02-14", end_date: "2027-02-10" }))).toBe("14 févr. 2027");
+  });
+
+  it("works out the duration from the dates", () => {
+    expect(durationFromDates({ start_date: "2027-01-24", end_date: "2027-01-31" })).toBe("8 jours / 7 nuits");
+    expect(durationFromDates({ start_date: "2027-01-24", end_date: "2027-01-25" })).toBe("2 jours / 1 nuit");
+    expect(durationFromDates({ start_date: "2027-01-24", end_date: "2027-01-24" })).toBe("1 jour");
+    expect(durationFromDates({ start_date: "2027-03-27", end_date: "2027-04-02" })).toBe("7 jours / 6 nuits");
+    expect(durationFromDates({ start_date: "2027-01-24", end_date: null })).toBeNull();
+    expect(durationFromDates({ start_date: "2027-01-24", end_date: "2027-01-20" })).toBeNull();
+  });
+
+  it("shows upcoming dates with a matching duration, and drops past ones", () => {
+    const trip = { start_date: "2027-01-24", end_date: "2027-01-31", duration: "6 jours / 5 nuits" };
+    expect(publicProgram(trip, "2026-12-17")).toEqual({ ...trip, duration: "8 jours / 7 nuits" });
+    expect(publicProgram(trip, "2027-01-24").duration).toBe("8 jours / 7 nuits");
+    expect(publicProgram(trip, "2027-01-25")).toEqual({ start_date: null, end_date: null, duration: "6 jours / 5 nuits" });
+    const noDates = { start_date: null, end_date: null, duration: "5 jours / 4 nuits" };
+    expect(publicProgram(noDates, "2026-12-17")).toBe(noDates);
+  });
+
+  it("takes today in Algeria and France, an hour ahead of UTC", () => {
+    expect(todayIso(new Date("2026-12-17T22:59:00Z"))).toBe("2026-12-17");
+    expect(todayIso(new Date("2026-12-17T23:30:00Z"))).toBe("2026-12-18");
   });
 
   it("uses the first line of a description as the lead", () => {

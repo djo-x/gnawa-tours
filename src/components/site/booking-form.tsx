@@ -13,6 +13,8 @@ export interface BookingProgram {
   id: string;
   title: string;
   duration: string;
+  /** The upcoming departure, already formatted, or null when on request. */
+  dates?: string | null;
 }
 
 interface BookingFormProps {
@@ -90,6 +92,7 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
   const honeyRef = useRef<HTMLInputElement>(null);
   const readyRef = useRef<HTMLHeadingElement>(null);
   const started = useRef(false);
+  const selected = programs.find((p) => p.id === programId) ?? null;
 
   // Counted once: the visitor began filling the form (for the booking funnel in the admin).
   const onStart = () => {
@@ -106,13 +109,15 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
       (bad.field === "full_name" ? nameRef : phoneRef).current?.focus();
       return;
     }
-    const program = programs.find((p) => p.id === programId) ?? null;
+    const program = selected;
+    // Left empty on a trip with a set departure: that departure is the period.
+    const when = period.trim() || program?.dates || "";
     const text = buildWhatsAppMessage({
       siteName,
       name,
       program,
       groupSize: size,
-      period,
+      period: when,
       phone,
     });
     const url = whatsappUrl(whatsappNumber, text);
@@ -121,7 +126,7 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
       phone: phone.trim(),
       program_id: program ? program.id : "",
       group_size: size,
-      message: period.trim(),
+      message: when,
       website: honeyRef.current?.value || "",
     });
     openWhatsApp(url);
@@ -217,7 +222,7 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
         <input
           id="f-m"
           name="message"
-          placeholder="Fin février"
+          placeholder={selected?.dates || "Fin février"}
           maxLength={200}
           value={period}
           onChange={(e) => setPeriod(e.target.value)}
