@@ -172,6 +172,7 @@ body:has(.site)::before,body:has(.site)::after{content:none;display:none}
 .site .step button{width:52px;height:50px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--brass)}
 .site .err{color:#ffc2b1;font-weight:600}
 .site .err:empty{display:none}
+.site .note{margin:0;text-align:center;font-size:15px;opacity:.78}
 .site .hint{font-size:16px}
 .site .msg{white-space:pre-line;border-left:1px solid var(--brass);padding-left:22px;font-size:19px}
 .site .hor{position:relative;height:clamp(54px,7vw,104px)}
@@ -253,7 +254,8 @@ body:has(.site)::before,body:has(.site)::after{content:none;display:none}
 .site .lbi{min-height:0;height:100%;touch-action:pan-y}.site .lb img{user-select:none;-webkit-user-drag:none}
 .site .music{position:fixed;right:clamp(12px,2vw,24px);bottom:clamp(12px,2vw,24px);z-index:35;width:48px;height:48px;display:grid;place-items:center;border:1px solid rgba(232,184,114,.7);background:var(--deep);color:var(--brass);cursor:pointer}
 .site .music:hover{background:var(--dune)}.site .music[aria-pressed=true]{background:var(--brass);color:var(--deep)}
-@media(max-width:900px){.site.on-trip .music{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:900px){.site.on-trip .music{bottom:calc(11px + env(safe-area-inset-bottom,0px));right:var(--g)}.site .bar{padding-right:calc(var(--g) + 58px);gap:10px}.site .bar span{white-space:nowrap;font-size:15px}.site .bar .btn{padding-inline:18px}}
+@media(max-width:700px){.site .gal .mos button{flex:1 1 40%;min-width:0;height:clamp(150px,44vw,230px)}}
 .site.no-bar .bar{display:none}
 .site .bar small{font-size:14px;opacity:.8}
 

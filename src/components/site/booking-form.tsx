@@ -7,6 +7,7 @@ import {
   validateBooking,
   whatsappUrl,
   type BookingField,
+  type Region,
 } from "@/lib/site";
 
 export interface BookingProgram {
@@ -22,6 +23,8 @@ interface BookingFormProps {
   selectedId?: string;
   siteName: string;
   whatsappNumber: string;
+  /** DZ shows a local hint ("05, 06 ou 07"), other visitors an international one. */
+  region?: Region;
 }
 
 const WA_PATHS = (
@@ -79,7 +82,7 @@ export function openWhatsApp(url: string): void {
   }
 }
 
-export function BookingForm({ programs, selectedId = "", siteName, whatsappNumber }: BookingFormProps) {
+export function BookingForm({ programs, selectedId = "", siteName, whatsappNumber, region = "DZ" }: BookingFormProps) {
   const [programId, setProgramId] = useState(selectedId);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -192,7 +195,7 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
           name="phone"
           type="tel"
           autoComplete="tel"
-          placeholder="05, 06 ou 07"
+          placeholder={region === "DZ" ? "05, 06 ou 07" : "+33 6 12 34 56 78"}
           maxLength={40}
           value={phone}
           aria-invalid={error?.field === "phone" ? true : undefined}
@@ -241,6 +244,7 @@ export function BookingForm({ programs, selectedId = "", siteName, whatsappNumbe
         <WhatsAppIcon />
         Continuer sur WhatsApp
       </button>
+      <p className="note full">Nous vous répondons sur WhatsApp, en général dans la journée.</p>
     </form>
   );
 }

@@ -6,6 +6,8 @@ import { Img } from "@/components/site/img";
 export interface Shot {
   src: string;
   caption: string;
+  /** Description for search engines and screen readers when there is no caption. */
+  alt?: string;
 }
 
 const icon = (d: string) => (
@@ -74,10 +76,10 @@ export function Gallery({ shots, limit }: { shots: Shot[]; limit?: number }) {
           <button
             key={`${s.src}-${i}`}
             type="button"
-            aria-label={`Agrandir : ${s.caption || `photo ${i + 1}`}`}
+            aria-label={`Agrandir : ${s.caption || s.alt || `photo ${i + 1}`}`}
             onClick={(e) => open(i, e.currentTarget)}
           >
-            <Img src={s.src} alt={s.caption} sizes="(max-width:700px) 100vw, 60vw" />
+            <Img src={s.src} alt={s.caption || s.alt || ""} sizes="(max-width:700px) 100vw, 60vw" />
             {s.caption ? <span>{s.caption}</span> : null}
           </button>
         ))}
@@ -115,7 +117,7 @@ export function Gallery({ shots, limit }: { shots: Shot[]; limit?: number }) {
                 if (Math.abs(dx) > 40) go(dx < 0 ? at + 1 : at - 1);
               }}
             >
-              <Img key={cur.src} src={cur.src} alt={cur.caption} sizes="100vw" draggable={false} />
+              <Img key={cur.src} src={cur.src} alt={cur.caption || cur.alt || ""} sizes="100vw" draggable={false} />
             </figure>
           ) : null}
           <div>

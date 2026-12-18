@@ -8,12 +8,24 @@ import { Hero, Logo, Night, Section, Voyages, homeLinks, tripPath } from "@/comp
 
 export async function generateMetadata(): Promise<Metadata> {
   const { hero, settings } = await getSiteContent();
-  const title = `${settings.site_name}, ${hero.headline ? hero.headline.charAt(0).toLowerCase() + hero.headline.slice(1) : "voyages dans le Sahara algérien"}`;
+  // The words people search for (Djanet, circuits), not the hero slogan.
+  const title = `${settings.site_name} : circuits à Djanet et dans le Sahara algérien`;
+  const description = hero.subheadline || undefined;
   return {
     title: { absolute: title },
-    description: hero.subheadline || undefined,
+    description,
     alternates: { canonical: "/" },
-    openGraph: { title, description: hero.subheadline || undefined, url: "/" },
+    // A page's openGraph replaces the layout's, so the share image is repeated here:
+    // without it, links shared on WhatsApp or Facebook show no picture.
+    openGraph: {
+      type: "website",
+      locale: "fr_FR",
+      siteName: settings.site_name,
+      title,
+      description,
+      url: "/",
+      images: [{ url: "/images/og-image.jpg", width: 1200, height: 630 }],
+    },
   };
 }
 
@@ -61,7 +73,7 @@ export default async function HomePage() {
           <Section key={s.id} s={s} programs={programs} settings={settings} />
         ))}
       </main>
-      <Night programs={programs} settings={settings} agencyLinks={links.slice(1)} />
+      <Night programs={programs} settings={settings} agencyLinks={links.slice(1)} region={region} />
     </>
   );
 }

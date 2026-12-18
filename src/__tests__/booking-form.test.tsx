@@ -116,6 +116,15 @@ describe("BookingForm", () => {
     expect(decodeURIComponent((openMock.mock.calls[0][0] as string).split("text=")[1])).toContain("Période : 24 – 31 janv. 2027");
   });
 
+  it("shows a local phone hint in Algeria and an international one elsewhere", () => {
+    const { unmount } = render(<BookingForm programs={programs} siteName="Gnaoua Tours" whatsappNumber="213796655262" region="DZ" />);
+    expect(screen.getByLabelText("Téléphone")).toHaveAttribute("placeholder", "05, 06 ou 07");
+    unmount();
+    render(<BookingForm programs={programs} siteName="Gnaoua Tours" whatsappNumber="213796655262" region="INTL" />);
+    expect(screen.getByLabelText("Téléphone")).toHaveAttribute("placeholder", "+33 6 12 34 56 78");
+    expect(screen.getByText(/en général dans la journée/)).toBeInTheDocument();
+  });
+
   it("keeps Fin février as the hint for a trip without dates", () => {
     setup(programs[1].id);
     expect(screen.getByLabelText("Quand, à peu près ?")).toHaveAttribute("placeholder", "Fin février");

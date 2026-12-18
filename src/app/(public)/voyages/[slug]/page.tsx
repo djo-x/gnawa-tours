@@ -30,13 +30,16 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!p) return { title: "Voyage introuvable", robots: { index: false } };
   const description = leadLine(p.description) || `${p.title}, ${p.duration}`;
   const url = tripPath(p.slug);
-  const images = p.cover_image ? [{ url: absoluteUrl(p.cover_image) }] : undefined;
+  const images = [{ url: p.cover_image ? absoluteUrl(p.cover_image) : "/images/og-image.jpg" }];
+  // "Tadrart Rouge, circuit de 8 jours dans le Sahara algérien | Gnaoua Tours"
+  const days = p.duration.split(" / ")[0].trim();
+  const title = `${p.title}, circuit de ${days} dans le Sahara algérien`;
   return {
-    title: `${p.title}, ${p.duration}`,
+    title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: p.title, description, url, type: "website", ...(images ? { images } : {}) },
-    twitter: { card: "summary_large_image", title: p.title, description, ...(images ? { images: images.map((i) => i.url) } : {}) },
+    openGraph: { title, description, url, type: "website", locale: "fr_FR", siteName: "Gnaoua Tours", images },
+    twitter: { card: "summary_large_image", title, description, images: images.map((i) => i.url) },
   };
 }
 
@@ -234,7 +237,13 @@ export default async function TripPage({ params }: Params) {
               {p.gallery_urls.length ? (
                 <section id="photos">
                   <h2>En images</h2>
-                  <Gallery shots={p.gallery_urls.map((src) => ({ src, caption: "" }))} />
+                  <Gallery
+                    shots={p.gallery_urls.map((src, i) => ({
+                      src,
+                      caption: "",
+                      alt: `${p.title}, Sahara algérien, photo ${i + 1} sur ${p.gallery_urls.length}`,
+                    }))}
+                  />
                 </section>
               ) : null}
               {hasDuo ? (
@@ -280,7 +289,7 @@ export default async function TripPage({ params }: Params) {
           </section>
         ) : null}
       </main>
-      <Night programs={programs} settings={settings} agencyLinks={links.slice(1)} selectedId={p.id} />
+      <Night programs={programs} settings={settings} agencyLinks={links.slice(1)} selectedId={p.id} region={region} />
       <TripBar price={price} perPerson={hasPrice(p, region)} when={p.start_date ? dates : p.duration} />
     </>
   );

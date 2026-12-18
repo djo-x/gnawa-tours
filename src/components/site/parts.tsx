@@ -362,11 +362,13 @@ export function Night({
   settings,
   agencyLinks,
   selectedId,
+  region,
 }: {
   programs: Program[];
   settings: SiteSettings;
   agencyLinks: NavLink[];
   selectedId?: string;
+  region: Region;
 }) {
   const word = (settings.site_name.split(/\s+/)[0] || settings.site_name).toUpperCase();
   return (
@@ -393,6 +395,7 @@ export function Night({
             selectedId={selectedId}
             siteName={settings.site_name}
             whatsappNumber={settings.whatsapp_number}
+            region={region}
           />
         </section>
         <div className="hor" aria-hidden="true">
